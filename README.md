@@ -7,3 +7,9 @@ The public release checked December 14, 2026 is version 1.1. Sleeper supports av
 GitHub Pages serves [fantasylockerapp.com](https://fantasylockerapp.com/) from main, /docs. Preview locally with `python3 -m http.server 8766 --directory docs`. Preserve CNAME, .nojekyll and the transactional email image at docs/assets/fantasylocker-email.png. Leave Porkbun DNS, support forwarding, MX, SPF and Resend records untouched.
 
 Before release, check provider limits, plan gates, pricing language and screenshots against the live App Store version and its production services. TestFlight is for internal testing. Keep test-only features and invitations off the public site. Test all local links, page titles, narrow layouts and the App Store destination. After merge, compare the live pages with the published commit and revert that commit through review if needed.
+
+## Organic launch
+
+The career gallery leads with illustrative football records. The schedule comparison page uses the SleeperScheduleDec26 Apple campaign link. Other install buttons use the standard store URL. The share button passes only public text and the canonical page URL. The interest page only prepares a mail draft. It has no list service or analytics. Keep the fallback visible. Self-hosted font licenses live beside the fonts.
+
+To test, install Beautiful Soup, Playwright with Chromium and WebKit, and axe-core in a separate environment. Set AXE_JS to the absolute path to axe.min.js and QA_OUT to a scratch directory outside this checkout. Use CHROME_BIN to select installed Chrome if needed. Run `python3 qa/site_test.py` and check the generated evidence before merging. Test keyboard, VoiceOver, mail draft handling and live destinations separately. Do not publish any private development reports or mobile source.
