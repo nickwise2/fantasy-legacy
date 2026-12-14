@@ -1,18 +1,9 @@
 # FantasyLocker website
 
-Public landing page, privacy policy, support, terms and import guide.
+[Download FantasyLocker on the App Store](https://apps.apple.com/app/fantasylocker/id6810377052) for iPhone with iOS 17 or later. It’s free to download. Apple shows local prices for optional purchases.
 
-- Production: https://fantasylockerapp.com/
-- GitHub Pages source: `main:/docs`
-- Preview: `python3 -m http.server 8766 --directory docs`
-- Current install destination: https://testflight.apple.com/join/UJsd7ccg
+The public release checked December 14, 2026 is version 1.1. Sleeper supports available football and basketball history after ownership verification. New Fantrax and Fleaflicker lookups are public previews only. Existing saved history remains accessible. See [connection help](docs/imports/index.html).
 
-After the public App Store release is verified, replace the three beta links and beta availability copy in `docs/index.html` with the verified App Store product URL. Do not advertise public availability before release.
+GitHub Pages serves [fantasylockerapp.com](https://fantasylockerapp.com/) from main, /docs. Preview locally with `python3 -m http.server 8766 --directory docs`. Preserve CNAME, .nojekyll and the transactional email image at docs/assets/fantasylocker-email.png. Leave Porkbun DNS, support forwarding, MX, SPF and Resend records untouched.
 
-No analytics scripts, external fonts, cookies or build dependencies are added by this site. Preserve `assets/fantasylocker-email.png`: transactional emails reference it.
-
-Domain DNS is managed in Porkbun. Web routing must not alter the support-forwarding MX/SPF or Resend DKIM, `send` and `rsend` records.
-
-## Platform coverage
-
-Checked against the build 128 app source and live provider catalog on October 26, 2026. Beta import connections: Sleeper, Fleaflicker, MyFantasyLeague, Fantrax and Fantasy Premier League. Yahoo Fantasy, ESPN, CBS Sports and NFL Fantasy account connections remain unavailable. Keep the homepage, import guide and support page aligned when availability changes. A listed connection does not imply identical history depth or commercial/provider approval.
+Before release, check provider limits, plan gates, pricing language and screenshots against the live App Store version and its production services. TestFlight is for internal testing. Keep test-only features and invitations off the public site. Test all local links, page titles, narrow layouts and the App Store destination. After merge, compare the live pages with the published commit and revert that commit through review if needed.
