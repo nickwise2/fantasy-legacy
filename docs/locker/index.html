@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070f1a">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src https://mxpsrrqazusaiqmskstm.supabase.co; img-src 'self' blob:; worker-src 'none'">
+<title>My Locker | FantasyLocker</title>
+<meta name="description" content="Sign in with your FantasyLocker account to explore your personal career profile, championships, season history and all-time records.">
+<link rel="canonical" href="https://fantasylockerapp.com/locker/">
+<meta property="og:title" content="My Locker | FantasyLocker">
+<link rel="icon" href="/assets/mark.webp">
+<link rel="stylesheet" href="locker.css">
+<script type="module" src="locker.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<header><div class="bar wrap">
+<a href="/" class="brand" aria-label="FantasyLocker home"><img width="38" height="38" src="/assets/mark.webp" alt=""><span>Fantasy<b>Locker</b></span></a>
+<a id="help" class="quiet" href="/support/#sign-in">Sign-in help <span aria-hidden="true">↗</span></a>
+<div id="tools" hidden><button type="button" id="refresh" class="quiet" aria-label="Refresh history"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg><span>Refresh</span></button><button type="button" id="out" class="quiet">Sign out</button></div>
+</div></header>
+<main class="wrap" id="main">
+<h1 class="visually-hidden">My FantasyLocker</h1>
+<div id="entry" class="entry">
+<section class="welcome">
+<p class="kicker">Manager sign in</p>
+<h2>Open your <em>Locker.</em></h2>
+<p>Use the same email and password you use in the FantasyLocker app.</p>
+<noscript><p>Enable JavaScript to sign in.</p></noscript>
+<form id="login" method="post" action="/locker/">
+<label for="email">FantasyLocker email</label>
+<input type="email" id="email" autocomplete="username" placeholder="you@example.com" required maxlength="254" autocapitalize="none" spellcheck="false">
+<label for="password">Password</label>
+<div class="pass"><input type="password" id="password" maxlength="1024" required autocomplete="current-password"><button type="button" id="reveal" aria-pressed="false">Show</button></div>
+<p class="alert" id="loginError" role="alert" hidden></p>
+<button class="primary" id="submit" disabled>Sign in <span aria-hidden="true">→</span></button>
+</form>
+<p class="fine">Your session stays in this page. Reloading or closing it signs you out here. <a href="/support/#sign-in">Need help?</a></p>
+</section>
+<div class="case">
+<img src="cup.svg" alt="" width="420" height="370">
+<p class="kicker">The trophy room</p>
+<h2>One profile. One Locker.<br><em>Your fantasy legacy.</em></h2>
+<p>Revisit your championships, career stats and personal records across leagues and sports.</p>
+</div>
+</div>
+<div id="wait" hidden><div class="loading" aria-hidden="true"></div><p>Opening your Locker…</p></div>
+<div id="failure" hidden><p role="alert" id="errorText"></p><button type="button" id="retry" class="primary">Try again</button></div>
+<section id="dashboard" hidden>
+<div class="identity"><div id="avatar" aria-hidden="true"></div><div><p class="kicker">Career profile</p><h2 id="handle" tabindex="-1"></h2><p id="detail"></p></div></div>
+<nav class="tabs" aria-label="My Locker">
+<button type="button" data-page="career">Career</button>
+<button type="button" data-page="champions">Championships</button>
+<button type="button" data-page="records">All-Time Records</button>
+<button type="button" data-page="seasons">Seasons</button>
+</nav>
+<div class="filters"><label>Sport<select id="sport" aria-label="Sport"></select></label><label>League<select id="league" aria-label="League"></select></label><button type="button" id="reset" class="quiet">Reset</button></div>
+<div id="notice"></div>
+<div id="stats"></div>
+<div id="content"></div>
+<div class="stamp"><span id="updated"></span><a href="/imports/#coverage">Missing history?</a></div>
+</section>
+<p id="status" class="visually-hidden" role="status"></p>
+</main>
+<footer class="wrap"><span>FantasyLocker</span><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/support/">Support</a></footer>
+</body></html>

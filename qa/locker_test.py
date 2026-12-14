@@ -1,0 +1,147 @@
+"""Isolated UI tests. Only the local static site and mocked service responses are used."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os, threading, http.server, functools, json, time
+
+out=Path(os.environ["QA_OUT"]).resolve()
+base=Path(__file__).resolve().parents[1]
+assert base not in out.parents and base!=out
+out.mkdir(parents=True,exist_ok=True)
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(base/'docs')))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+url='http://127.0.0.1:'+str(server.server_port)+'/locker/'
+host='https://mxpsrrqazusaiqmskstm.supabase.co'
+uid='01234567-89ab-4def-8000-000000000000'
+def sample():
+    rows=[]
+    for i,(yr,w,l,t,finish,pf) in enumerate([(2022,7,5,1,3,1204.66),(2023,10,3,0,1,1536.8),(2024,4,2,0,None,659.8)]):
+        rows.append(dict(id='r'+str(i),year=yr,league_key='a' if i<2 else 'b',sport='football' if i<2 else 'basketball',
+          league_name=['Sunday North','Sunday North','High Court'][i],provider='sleeper',team_name='The Home Team',league_size=12,regular_rank=i+1,points=pf,complete=i<2,finish=finish,wins=w,losses=l,ties=t))
+    leagues=[dict(id=s['league_key'],name=s['league_name'],sport=s['sport'],provider=s['provider']) for s in rows[1:]]
+    extras=[dict(id=r['id'],season=r['year'],season_complete=r['complete'],sport=r['sport'],provider=r['provider'],points_for=r['points'],points_against=1254.05) for r in rows]
+    summary=dict(history_start=2022,wins=21,losses=10,ties=1,games=32,league_count=2,season_count=3,year_count=3,championships=1,win_rate=21.5/32)
+    facts=[dict(kind=k,value=v,record_ids=['r0','r1'] if 'cross' in k else ['r1'],first_week=a,last_week=b,league_key='a') for k,v,a,b in [
+        ('season_win_streak',6,2,7),('season_ppg',1536.8/13,None,None),('game_score',171.2,3,3),('win_margin',42,7,7),('season_rate',10/13,None,None),('cross_season_win_streak',8,12,6)]]
+    return dict(version='career-honors-v1',trophy_room=dict(version='trophy-room-v1',summary=summary,personal_bests=facts,seasons=rows,leagues=leagues,coverage=dict(weekly_available=True))),extras
+
+def run(browser,engine):
+    payload,extras=sample()
+    errors=[];calls=[];fail=set();pending=[]
+    owner=uid
+    p=browser.new_page(reduced_motion='reduce')
+    p.set_default_timeout(4200)
+    p.on('pageerror',lambda e:errors.append(str(e)[:150]))
+    def route(r):
+        req=r.request
+        if req.url.startswith(url.split('/locker/')[0]+'/'):return r.continue_()
+        if not req.url.startswith(host+'/'):errors.append('external request');return r.abort()
+        path=req.url.split(host)[1]
+        headers={'access-control-allow-origin':'*','access-control-allow-headers':'apikey,authorization,x-client-info,content-type,x-supabase-api-version'}
+        def answer(body,status=200):
+            return r.fulfill(status=status,headers=headers,content_type='application/json',body=json.dumps(body))
+        if req.method=='OPTIONS':return answer({})
+        calls.append(path.split('?')[0])
+        if path.startswith('/auth/v1/token?grant_type=password'):
+            if 'login' in fail:return answer(dict(code='invalid_credentials',message='bad sign-in'),400)
+            return answer(dict(access_token='qa-synthetic',refresh_token='qa-only',expires_in=3600,expires_at=int(time.time())+3600,token_type='bearer',user=dict(id=owner,email='qa@example.invalid',aud='authenticated',user_metadata={},app_metadata={})))
+        if req.headers.get('authorization')!='Bearer qa-synthetic':errors.append('missing session');return answer({},401)
+        if path.startswith('/auth/v1/logout?scope=local'):return answer({})
+        if path=='/functions/v1/career-honors':
+            assert req.post_data=='{}'
+            if 'wait' in fail:
+                pending.append(r)
+                return
+            if 'auth' in fail:return answer({},401)
+            if 'honors' in fail:return answer({},503)
+            return answer(payload)
+        if path.startswith('/rest/v1/profiles?') and '&id=eq.'+owner in path:
+            return answer([dict(id=owner,username='sundaymanager' if owner==uid else 'newmanager',display_name='Test Manager')])
+        if path.startswith('/rest/v1/career_records?') and '&profile_id=eq.'+owner in path:
+            if 'pa' in fail:return answer({},502)
+            return answer(extras)
+        errors.append('unexpected path');return answer({},404)
+    p.route('**/*',route)
+    def scan():
+        if engine!='chrome':return
+        # Run the checker in the existing local document, never in production.
+        p.evaluate(Path(os.environ['AXE_JS']).read_text())
+        bad=p.evaluate("""async()=> (await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})).violations.map(v=>[v.id,v.nodes[0].target,v.nodes[0].failureSummary])""")
+        if bad:errors.append(bad)
+    def layouts(label):
+        for width in [320,375,430,720,768,920,1280,1440]:
+            p.set_viewport_size(dict(width=width,height=875))
+            p.evaluate('document.fonts.ready')
+            assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(engine,label,width)
+            if (engine,width) in [('webkit',375),('chrome',1440)]:
+                p.screenshot(path=out/(label+engine+'.png'),full_page=True)
+        scan()
+    def login():
+        p.fill('#email','qa@example.invalid')
+        p.fill('#password','fake-for-local-test')
+        p.click('#submit')
+    p.goto(url)
+    assert not calls
+    print(engine,'loaded',errors)
+    layouts('login')
+    fail.add('login');login();p.wait_for_selector('#loginError')
+    assert not p.is_visible('#dashboard')
+    fail.clear();login();p.wait_for_selector('#dashboard')
+    assert '21–10–1' in p.inner_text('#stats')
+    assert p.evaluate('localStorage.length+sessionStorage.length')==0
+    layouts('career')
+    for page in ['champions','records','seasons']:
+        p.click('[data-page='+page+']')
+        if page=='champions':assert p.locator('.title').count()==1
+        if page=='seasons':
+            assert p.locator('details.season').count()==3
+            p.locator('.season summary').first.click()
+        if page=='records':
+            p.click('[data-record=season_win_streak] summary')
+            assert '6 games' in p.inner_text('[data-record=season_win_streak]')
+            assert '8 games' in p.inner_text('[data-record=cross_season_win_streak]')
+            assert '282.75' in p.inner_text('[data-record=diffMax]')
+        layouts(page)
+    p.select_option('#sport','Football')
+    assert '17–8–1' in p.inner_text('#stats') and '67.3%' in p.inner_text('#stats')
+    p.select_option('#league','a');p.select_option('#sport','Basketball')
+    assert p.input_value('#league')=='' and '4–2–0' in p.inner_text('#stats')
+    assert 'The Home Team' in p.inner_text('#content') and 'Sunday North' not in p.inner_text('#content')
+    p.click('#reset')
+    fail.add('honors');p.click('#refresh');p.wait_for_selector('#failure')
+    assert p.locator('.title,.season').count()==0
+    fail.clear();fail.add('pa');p.click('#retry');p.wait_for_selector('#dashboard')
+    assert 'Points against' in p.inner_text('#notice')
+    fail.clear();p.click('#out');p.wait_for_selector('#entry')
+    assert 'sundaymanager' not in p.inner_text('body') and p.input_value('#password')==''
+    p.wait_for_function("document.querySelector('#submit').disabled===false")
+    fail.add('auth');login();p.wait_for_selector('#loginError')
+    assert not p.is_visible('#dashboard') and '/auth/v1/logout' in calls
+    # A delayed response from the previous session must never fill the next manager's Locker.
+    fail.clear();fail.add('wait');login();p.wait_for_selector('#wait')
+    for _ in range(100):
+        if pending:break
+        p.wait_for_timeout(15)
+    assert pending
+    p.click('#out');p.wait_for_selector('#entry')
+    fail.clear()
+    owner='01234567-89ab-4def-8000-000000000001'
+    old=payload
+    payload=dict(version='career-honors-v1',trophy_room=dict(version='trophy-room-v1',seasons=[],leagues=[],personal_bests=[],summary=dict(season_count=0,games=0,league_count=0,year_count=0)))
+    login();p.wait_for_selector('#dashboard')
+    pending.pop().fulfill(status=200,content_type='application/json',headers={'access-control-allow-origin':'*'},body=json.dumps(old))
+    p.wait_for_selector('#content .empty')
+    assert p.inner_text('#handle')=='@newmanager'
+    assert 'No history here yet' in p.inner_text('#content')
+    assert 'Sunday North' not in p.text_content('body') and 'sundaymanager' not in p.text_content('body')
+    p.reload();p.wait_for_selector('#entry')
+    assert not p.is_visible('#dashboard') and p.input_value('#password')==''
+    assert not errors,errors
+    print(engine,'PASS')
+    p.close()
+with sync_playwright() as pw:
+    for browser,engine in [(pw.chromium.launch(executable_path=os.getenv('CHROME_BIN')),'chrome'),(pw.webkit.launch(),'webkit')]:
+        run(browser,engine)
+        browser.close()
+server.shutdown()

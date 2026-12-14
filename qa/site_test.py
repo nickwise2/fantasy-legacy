@@ -46,7 +46,9 @@ check(len(pages[guide].select('a[href*="apps.apple.com"]'))>=2,'missing challeng
 for sel in ['meta[property="og:image"]','meta[name="twitter:image"]']:
  check(pages[guide].select_one(sel)['content']==prod+'/assets/schedule-share.jpg' and (base/'assets/schedule-share.jpg').is_file(),sel,'share image')
 check(downloads>0,'no download links')
-check(set(x.text for x in ET.parse(base/'sitemap.xml').iter() if x.tag.endswith('loc'))=={prod+k for k in pages},'sitemap')
+check(pages['/locker/'].select_one('meta[name="robots"][content*="noindex"]') is not None,'private profile excluded from index')
+check(pages['/'].select_one('a[href="/locker/"]') is not None,'browser entry')
+check(set(x.text for x in ET.parse(base/'sitemap.xml').iter() if x.tag.endswith('loc'))=={prod+k for k in pages if k!='/locker/'},'sitemap')
 check(len({d.select_one('meta[name=description]')['content'] for d in pages.values()})==len(pages),'unique descriptions')
 with sync_playwright() as pw:
  chrome=pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'),headless=True)
@@ -71,7 +73,7 @@ with sync_playwright() as pw:
     if width==375 and path=='/':
      p.keyboard.press('Alt+Tab' if name=='webkit' else 'Tab');check(p.evaluate("document.activeElement.tagName")=='A',name,path,'keyboard');p.evaluate('document.activeElement.blur()')
    if name=='chrome':
-    p.add_script_tag(path=os.environ['AXE_JS'])
+    p.evaluate(Path(os.environ['AXE_JS']).read_text())
     violations=p.evaluate("""async()=> (await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})).violations.map(v=>[v.id,v.nodes.length,v.nodes[0].target,v.nodes[0].failureSummary.slice(0,210)])""")
     results[k]['axe']=violations
     results[k]['bytes']=p.evaluate("performance.getEntriesByType('resource').reduce((n,r)=>n+r.encodedBodySize,0)")
