@@ -61,6 +61,7 @@ figure>figcaption{text-align:center;margin-top:26px;font-size:13px}
 .intro,.split,.duo{display:grid;grid-template-columns:1.13fr 1fr;gap:clamp(36px,6vw,92px);align-items:center}
 .intro>p,.split>div>p:not(.tag),.duo p:not(.tag),.legal p{max-width:65ch}
 .intro>p{font-size:18px}
+.intro .note{margin-top:16px}
 .gallery{margin-top:45px;background:linear-gradient(125deg,#102739,#091929);border:1px solid #28455d;padding:clamp(20px,4vw,60px);border-radius:22px}
 .tabs{gap:10px;justify-content:center}
 .tabs button,#menu{border:1px solid #516b80;border-radius:9px;font-size:15px;font-weight:750;padding:10px 19px;min-height:46px}

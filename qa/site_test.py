@@ -82,6 +82,8 @@ with sync_playwright() as pw:
     p.set_viewport_size({'width':375,'height':800})
     if p.locator('header button').count():p.locator('header button').first.click();check(p.locator('header nav').is_visible(),'mobile menu')
     p.keyboard.press("Escape");check(not p.locator('header nav').is_visible(),name,'escape')
+    check(p.locator('#titles').is_visible() and p.locator('[data-view="titles"]').get_attribute('aria-pressed')=='true',name,'championships first')
+    check(p.locator('#espn-yahoo').is_visible() and not p.locator('#espn-yahoo a,#espn-yahoo button').count(),name,'pending platforms separate from connections')
     for button in p.locator('.tabs button').all():
      button.click()
      check(button.get_attribute('aria-pressed')=='true' and p.locator('#'+button.get_attribute('data-view')).is_visible(),name,'gallery')
