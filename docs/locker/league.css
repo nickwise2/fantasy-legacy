@@ -1,0 +1,95 @@
+.historyStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.raceBody,.racePanel,.noteBody,.paths,.intel{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.raceBody,.intel,.historyStats{margin:16px 0}
+.raceButtons,.switches,.raceHero,.swapHead,.utility{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.switches{gap:3px;background:#061321;border:1px solid var(--rule);padding:4px;border-radius:12px}
+.switches button,.utility button,.action{padding:8px 16px;border-radius:8px;color:var(--dim);font-size:14px}
+.switches button[aria-pressed=true],.action{background:var(--sky);color:#06213b}
+.utility button{border:1px solid #44627d;color:var(--sky)}
+.raceFilters label:first-child{width:min(65%,500px)}
+.raceFilters label:nth-child(2){width:230px}
+.raceHero,.paths,.note{border:1px solid var(--rule);border-radius:14px;background:linear-gradient(110deg,#10243c,#0a1726)}
+.raceHero,.paths{padding:clamp(16px,3vw,30px)}
+.raceHero{justify-content:flex-start;gap:5%;background:radial-gradient(ellipse at top left,#105378,transparent 66%),repeating-linear-gradient(-45deg,#10283e 0 8px,#102338 8px 16px)}
+.raceHero>div{min-width:min(42%,270px);max-width:100%}
+.raceHero strong{font-size:clamp(48px,6vw,80px);line-height:1.3;letter-spacing:-.05em;color:var(--sky)}
+.raceHero .sub{color:#c2daee}
+.teamRecord{font-size:32px;font-weight:800}
+.racePanel h4,.intel h4{font-size:21px;line-height:1.25}
+.paths{background:linear-gradient(115deg,#0f2d40,#0d1c30);border-color:#316278}
+.paths .secondary{margin:0}
+.path{font-weight:700;background:#132f47;border-left:3px solid var(--sky);padding:12px 15px}
+.note summary{padding:16px 45px 16px 18px;font-weight:750}
+.noteBody{padding:0 18px 18px}
+.note .note{margin:0}
+.finishRow{padding-block:8px;border-top:1px solid var(--rule)}
+.trendRow{display:grid;grid-template-columns:42px 75px 1fr 74px;gap:8px;align-items:center;padding:8px 0}
+.trendRow b{text-align:right;font-variant-numeric:tabular-nums}
+.trendRow progress{width:100%;accent-color:var(--sky)}
+.tableScroll{overflow:auto;max-height:68vh;border:1px solid var(--rule);border-radius:10px}
+.leagueTable{border-collapse:separate;border-spacing:0;min-width:100%;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.leagueTable th,.leagueTable td{background:#0b192a;padding:12px 14px;border-bottom:1px solid #233f59;white-space:nowrap}
+.leagueTable tbody tr:nth-child(even)>*{background:#102338}
+.leagueTable tr:last-child td{border:0}
+.leagueTable th:first-child{position:sticky;left:0;z-index:1;text-align:left;max-width:min(36vw,225px);white-space:normal;border-right:1px solid var(--rule)}
+.leagueTable thead th{position:sticky;top:0;background:#17324c;color:#a1e7ff;z-index:2;white-space:normal;min-width:82px}
+.leagueTable thead th:first-child{z-index:3}
+.leagueTable tbody tr:hover>*{background:#18415d}
+@media(max-width:900px){
+ .historyStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tabs{gap:14px;flex-wrap:wrap}
+}
+@media(max-width:720px){
+ .raceFilters{grid-template-columns:minmax(0,1fr)}
+ .raceFilters label:first-child,.raceFilters label:nth-child(2){width:auto}
+ .historyStats{gap:9px}
+ .switches{width:100%;flex-wrap:nowrap}
+ .switches button{flex:1;padding:8px 3px;font-size:13px}
+ .raceButtons{gap:8px}
+ .raceHero{gap:18px}
+ .trendRow{grid-template-columns:32px 58px 1fr 58px;gap:3px;font-size:13px}
+ .leagueTable td,.leagueTable th{padding:10px;font-size:13px}
+ .swapHead{font-size:13px;gap:6px}
+ .swapHead strong{flex-basis:100%;font-size:16px}
+ .note summary{padding:14px 36px 14px 12px}
+ .noteBody{padding:0 12px 14px}
+ .tabs{gap:0 12px}
+}
+.toolbox{display:flex;gap:7px;flex-wrap:wrap;margin:18px 0}
+.toolbox button{flex:auto;color:var(--dim);border:1px solid var(--rule);background:var(--card);padding:9px 12px}
+.toolbox button[aria-pressed=true]{color:#071525;background:var(--sky)}
+.intel .action{justify-self:start}
+.intel label{font-size:14px;color:var(--dim);min-width:0}
+.intel .filters,.intro .filters{margin:0}
+.intel>.intel{margin:0}
+.intel .secondary{align-items:start}
+.careerLinks .section{padding:18px;background:#0d2034;border:1px solid var(--rule);border-radius:14px}
+.careerLinks .section>.sub{margin-bottom:0}
+.careerLinks .heading{flex-wrap:wrap;gap:0 12px}
+.careerLinks .heading h3{font-size:21px}
+.vsBanner{position:relative;isolation:isolate;border:1px solid #3a4660;background:radial-gradient(ellipse 45% 110% at 35% 52%,#115699aa,transparent),radial-gradient(ellipse 45% 110% at 65% 48%,#a23544aa,transparent),#020408;border-radius:14px;text-align:center;font:900 italic 70px/1.5 Display,sans-serif;text-shadow:0 5px 8px #000;overflow:hidden}
+.vsBanner:after{content:'';position:absolute;inset:0;clip-path:polygon(54% 0,50% 32%,52% 38%,46% 100%,49% 51%,47% 47%);background:#c8edff;z-index:-1}
+.wrapStory{display:grid;gap:15px;align-content:center;min-height:410px;padding:clamp(20px,5vw,60px);border:1px solid #4d6c9e;border-radius:18px;background:repeating-radial-gradient(circle at 86% 10%,transparent 0 28px,#93dcff14 29px 30px),linear-gradient(145deg,#15437b,#102338);grid-template-columns:minmax(0,1fr)}
+.wrapStory.violet{background:repeating-radial-gradient(circle at 86% 10%,transparent 0 28px,#93dcff14 29px 30px),linear-gradient(145deg,#50288b,#131939)}
+.wrapStory strong{font-size:clamp(36px,6vw,80px);line-height:1.1;letter-spacing:-.04em;color:var(--sky)}
+.wrapStory .kicker{color:var(--gold)}
+.wrapStory .sub{color:#e1ebff}
+@media(max-width:720px){
+ .careerLinks{grid-template-columns:minmax(0,1fr)}
+ .careerLinks .section{margin:0;padding:13px}
+ .careerLinks{margin-top:15px}
+ .careerLinks .heading{margin:0}
+ .toolbox button{font-size:13px;flex-basis:40%}
+ .intel .secondary{grid-template-columns:minmax(0,1fr)}
+}
+
+#plan{padding:5px 13px;margin-top:9px;border:1px solid #40617e;border-radius:10px;color:var(--sky);background:#0c2035;font-size:14px;min-height:40px}
+#plan:after{content:'⌄';padding-left:9px}
+#plan[aria-expanded=true]:after{content:'⌃'}
+#plan[data-tier=pro]{color:var(--gold);border-color:#856c43;background:#261f17}
+.planInfo{padding:20px;margin-bottom:12px}
+.planInfo p{color:var(--dim);margin:9px 0}
+.planInfo .utility{justify-content:flex-start;margin-top:16px;gap:20px}
+.vsBanner.locked{background:radial-gradient(ellipse 16% 75%,#263a61,#020306)}
+.intel>.intel>label{position:relative}
+.intel>.intel>label:after{content:'';position:absolute;bottom:20px;right:16px;width:7px;height:7px;transform:rotate(45deg);border-right:2px solid var(--sky);border-bottom:2px solid var(--sky);pointer-events:none}

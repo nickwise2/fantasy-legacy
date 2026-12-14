@@ -1,12 +1,12 @@
 import {GoTrueClient} from './auth.js'
-import {book} from './records.js'
-import {render,clearProfile} from './views.js'
+import {book} from './records.js?v=league1'
+import {render,clearProfile} from './views.js?v=league1'
 
 const origin='https://mxpsrrqazusaiqmskstm.supabase.co'
 // Client publishable key only. Row policies and career-honors use the signed-in owner.
 const apikey='sb_publishable_p0gXOi_1QCujEmFeVMoBvQ_Xpipaw3Y'
 const $=id=>document.getElementById(id)
-let client, managerID, model, request, view
+let client, managerID, model, request, view, lookup
 const defaults=()=>({page:'career',sport:'',league:''})
 function screen(id) {
   for(const key of ['entry','dashboard','failure','wait'])$(key).hidden=key!==id
@@ -24,11 +24,23 @@ function hidePassword(){
   $('reveal').setAttribute('aria-pressed','false')
   $('reveal').textContent='Show'
 }
+function cancelLookup(){
+  lookup?.abort()
+  lookup=null
+}
 function dispose(){
+  cancelLookup()
   request?.abort()
   request=null
   if(model?.photo)URL.revokeObjectURL(model.photo)
   model=null
+  $('planInfo').hidden=true
+  $('plan').setAttribute('aria-expanded','false')
+  $('plan').textContent='Checking plan…'
+  $('plan').disabled=true
+  $('plan').removeAttribute('data-tier')
+  $('planTitle').textContent=''
+  $('planSummary').textContent=''
   clearProfile()
 }
 function leave(message='',revoke=true){
@@ -92,6 +104,27 @@ async function login(event){
     $('password').focus()
   }
 }
+$('plan').onclick=()=>{
+  $('planInfo').hidden=!$('planInfo').hidden
+  $('plan').setAttribute('aria-expanded',String(!$('planInfo').hidden))
+}
+$('checkPlan').onclick=()=>load()
+// The badge is informational. Each tool authorizes its own data on the server.
+function showPlan(response){
+  const {plan,test}=response||{}
+  const paid=plan==='founder'||plan==='pro'
+  const free=plan==='free'
+  const title=(plan==='founder'?'Founding Member':paid?'Pro':free?'Free':'Plan unavailable')+(test&&paid?' · Test':'')
+  $('plan').textContent=title+(free?' · Explore Pro':'')
+  $('plan').dataset.tier=paid?'pro':free?'free':'unknown'
+  $('plan').disabled=false
+  $('planTitle').textContent=title
+  $('planSummary').textContent=paid?(test?'You have test access to Pro features on this account.':'Your Pro features are available in this browser.') :
+    free?'You can view your own history, playoff odds, scenarios, schedule swaps and current standings. To upgrade, open Profile → Your plan on iPhone.':
+      'We couldn’t verify your membership. Refresh to try again. Your personal history is still available.'
+  $('restoreHelp').hidden=paid
+  $('planApp').hidden=!free
+}
 async function load(){
   if(!client||!managerID)return
   const auth=client, owner=managerID
@@ -117,7 +150,7 @@ async function load(){
     const [profiles,honors,extra]=await Promise.all([
       rows('profiles','id,username,display_name,avatar_path','id'),
       read('/functions/v1/career-honors',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()),
-      rows('career_records','id,season,provider,sport,season_complete,points_for,points_against','profile_id').catch(()=>null)
+      rows('career_records','id,season,provider,sport,external_league_id,season_complete,points_for,points_against','profile_id').catch(()=>null)
     ])
     if(!current())return
     if(profiles.length!==1||profiles[0].id!==owner||!profiles[0].username)throw Error('No profile')
@@ -125,8 +158,16 @@ async function load(){
     const loaded={data:book(honors,extra||[]),profile,paError:!extra,photo:null}
     model=loaded
     screen('dashboard')
-    render(model,view)
+    paint()
     $('handle').focus({preventScroll:true})
+    read('/functions/v1/locker-league',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{"action":"membership"}',
+      signal:AbortSignal.any([control.signal,AbortSignal.timeout(30000)])})
+      .then(r=>r.json()).then(d=>{if(current()&&model===loaded)showPlan(d)})
+      .catch(e=>{
+        if(!current()||model!==loaded)return
+        if(e?.status===401)return leave('Please sign in again.',false)
+        showPlan(null)
+      })
     const path=profile.avatar_path
     if(path?.startsWith(owner+'/')&&/^[a-f0-9-]+\/[a-f0-9-]+\.jpg$/i.test(path)){
       read('/storage/v1/object/authenticated/profile-photos/'+path).then(r=>r.blob()).then(blob=>{
@@ -145,6 +186,44 @@ async function load(){
     $('errorText').textContent='Your history couldn’t load. Check your connection and try again.'
   }finally{clearTimeout(timeout)}
 }
+function paint(){
+  cancelLookup()
+  const snapshot=model, auth=client, owner=managerID
+  const active=()=>snapshot===model && client===auth && owner===managerID
+  render(model,view,async (body,endpoint="playoff-race")=>{
+    if(!active())return
+    cancelLookup()
+    const control=lookup=new AbortController()
+    const timeout=setTimeout(()=>control.abort(),45000)
+    const latest=()=>active()&&lookup===control
+    try{
+      const {data:{session}}=await auth.getSession()
+      if(!latest())return
+      if(!session||session.user.id!==owner)return leave('Please sign in again.',false)
+      const response=await fetch(origin+'/functions/v1/'+endpoint,{
+        method:'POST',cache:'no-store',redirect:'error',credentials:'omit',signal:control.signal,
+        headers:{apikey,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
+        body:JSON.stringify(body)
+      })
+      if(!latest())return
+      if(response.status===401)return leave('Please sign in again.',false)
+      const payload=await response.json()
+      if(!latest())return
+      if(!response.ok){
+        const msg=[400,403,404,503].includes(response.status)&&typeof payload?.error==='string'
+          ? payload.error.slice(0,240):'Couldn’t load this league. Please try again.'
+        throw Object.assign(Error(msg),{display:true,status:response.status})
+      }
+      return payload
+    }catch(error){
+      if(!latest())return
+      throw error
+    }finally{
+      clearTimeout(timeout)
+      if(latest())lookup=null
+    }
+  })
+}
 function change(evt){
   if(!model)return
   if(evt.target===$('reset'))view={...defaults(),page:view.page}
@@ -160,7 +239,8 @@ function change(evt){
       target.scrollIntoView({block:'start'})
     }
   }
-  render(model,view)
+  if(evt.target===$('sport')||evt.target===$('league'))delete view.race
+  paint()
 }
 $('out').onclick=()=>{leave();$('email').focus()}
 $('refresh').onclick=$('retry').onclick=load

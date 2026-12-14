@@ -1,37 +1,9 @@
-import {scope,sportName,source,pct,mark,num,ordinal,personalRecords,seasonRecords} from './records.js'
+import {scope,sportName,source,pct,mark,num,ordinal,personalRecords,seasonRecords} from './records.js?v=league1'
 
+import {node,box,p,sub,cup,link,section,stat,pick} from './components.js'
+import {playoffHistory,openRace} from './playoffs.js'
+import {openIntel} from './intel.js'
 const $=id=>document.getElementById(id)
-function node(tag,cls,...content){
-  const el=document.createElement(tag)
-  if(cls)el.className=cls
-  // League, manager and team names are untrusted text.
-  el.append(...content)
-  return el
-}
-const box=(cls,...c)=>node('div',cls,...c)
-const p=(...c)=>node('p',...c)
-const sub=(...c)=>p('sub',...c)
-const cup=()=>{
-  const img=node('img','trophy')
-  img.src='cup.svg';img.alt=''
-  return img
-}
-function link(title,page){
-  const b=node('button','jump',title+' →')
-  b.type='button';b.dataset.go=page
-  return b
-}
-function section(title,desc,action){
-  const heading=box('heading',node('h3','',title))
-  if(action)heading.append(action)
-  const section=node('section','section',heading)
-  if(desc)section.append(sub(desc))
-  return section
-}
-function stat(title,value,note,color=''){
-  return box('stat '+color,p('eyeline',title),node('strong','',value),sub(note))
-}
-const pick=(n,one,many=one+'s')=>num(n)+' '+(n===1?one:many)
 const meta=s=>[source(s.provider),sportName(s.sport)].join(' · ')
 function seasonCard(s){
   const champ=s.complete && s.finish===1
@@ -106,7 +78,11 @@ function showCareer(v){
   grid.append(titles,best)
   const recent=section('Recent seasons',null,link('All seasons','seasons'))
   recent.append(...v.rows.slice(0,4).map(seasonCard))
-  return [grid,recent]
+  const lineup=section('Playoffs',null,link('Open playoffs','playoffs'))
+  lineup.append(sub('Playoff odds, weekly scenarios and Schedule swap for verified Sleeper football leagues.'))
+  const tools=section('League Intel',null,link('Explore tools','intel'))
+  tools.append(sub('Standings, storylines, VS, trade comparisons, first pickups, Season Wrap and Sleeper baseball.'))
+  return [box('secondary careerLinks',lineup,tools),grid,recent]
 }
 function showChampions(v){
   const sectionEl=section('Championships',v.finals.length+' of '+v.completed.length+' completed league seasons have a recorded final finish. Only a final first-place finish counts.')
@@ -117,7 +93,7 @@ function showChampions(v){
     stat('Runner-up',v.finals.length?num(v.finals.filter(r=>r.finish===2).length):'—','Final second place'),
     stat('Sackos',v.ranked.length?num(v.last.length):'—',pick(v.ranked.length,'ranked season'))))
   medals.append(...v.last.map(seasonCard))
-  return [sectionEl,medals]
+  return [sectionEl,playoffHistory(v),medals]
 }
 function showRecords(v){
   const best=section('All-Time Records','Open a record to see the results behind it. Streaks reset each season. Runs spanning linked seasons are listed separately.')
@@ -126,7 +102,7 @@ function showRecords(v){
   const groups=section('Season scoring','Completed regular seasons only. Scoring rules vary, so use the filters to compare similar leagues.')
   const scoring=seasonRecords(v)
   groups.append(scoring.length?box('facts',...scoring.map(recordCard)):p('empty','No completed season points available.'))
-  return [best,groups]
+  return [best,groups,playoffHistory(v)]
 }
 function showSeasons(v){
   const list=section('Seasons','Select any league season for its standings and scoring breakdown. A dash means the result is unavailable.')
@@ -139,7 +115,7 @@ function choices(el,all,options,selected){
   el.value=options.some(([id])=>id===selected)?selected:''
   el.disabled=!options.length
 }
-export function render({data,profile,photo,paError},state){
+export function render({data,profile,photo,paError},state,read){
   const {page}=state
   $('handle').textContent='@'+profile.username
   $('detail').textContent=[profile.display_name, data.summary.history_start?'History since '+data.summary.history_start:'',
@@ -167,6 +143,7 @@ export function render({data,profile,photo,paError},state){
     else b.removeAttribute('aria-current')
   })
   const v=scope(data,state.sport,state.league),t=v.totals
+  $('stats').hidden=['playoffs','intel'].includes(page)
   $('stats').replaceChildren(
     stat('Career record',mark(t),'Wins · Losses · Ties','accent'),
     stat('Win rate',pct(t.win_rate),pick(t.games,'game')),
@@ -178,11 +155,19 @@ export function render({data,profile,photo,paError},state){
   if(data.coverage?.weekly_available===false)notices.push('Weekly evidence is unavailable. Some records may be missing.')
   if(v.played.length!==v.rows.length)notices.push(v.played.length+' of '+v.rows.length+' league seasons have a usable win–loss record.')
   $('notice').replaceChildren(...notices.map(s=>p('alert',s)))
-  $('content').replaceChildren(...(v.rows.length?pages[page](v):[
+  if(page==='intel'){
+    const tools=section('League Intel')
+    $('content').replaceChildren(tools)
+    openIntel(tools,v,state,read)
+  }else if(page==='playoffs'){
+    const race=section('Playoff race')
+    $('content').replaceChildren(race,playoffHistory(v))
+    openRace(race,v,state,read)
+  }else $('content').replaceChildren(...(v.rows.length?pages[page](v):[
     box('empty',node('h3','','No history here yet'),sub(state.sport||state.league?'Reset your filters to see your other leagues.':'Connect a supported account in the iPhone app, then refresh here.'))]))
   const date=new Date(data.calculated)
   $('updated').textContent=Number.isFinite(date.valueOf())?'Checked '+date.toLocaleString():''
-  $('status').textContent=document.querySelector('[aria-current=page]').textContent+' · '+v.rows.length+' league seasons'
+  $('status').textContent=document.querySelector('[aria-current=page]').textContent+' · '+pick(v.rows.length,'league season')
 }
 function uniqueSources(rows){return [...new Set(rows.map(r=>source(r.provider)))].sort().join(', ')}
 export function clearProfile(){
