@@ -8,12 +8,13 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src https://mxpsrrqazusaiqmskstm.supabase.co; img-src 'self' blob:; worker-src 'none'">
 <title>My Locker | FantasyLocker</title>
-<meta name="description" content="Sign in with your FantasyLocker account to explore your personal career profile, championships, season history and all-time records.">
+<meta name="description" content="Sign in with your FantasyLocker account to explore your personal career profile, championships, all-time records, playoff race and league comparisons.">
 <link rel="canonical" href="https://fantasylockerapp.com/locker/">
 <meta property="og:title" content="My Locker | FantasyLocker">
 <link rel="icon" href="/assets/mark.webp">
 <link rel="stylesheet" href="locker.css">
-<script type="module" src="locker.js"></script>
+<link rel="stylesheet" href="league.css">
+<script type="module" src="locker.js?v=league1"></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -44,18 +45,27 @@
 <img src="cup.svg" alt="" width="420" height="370">
 <p class="kicker">The trophy room</p>
 <h2>One profile. One Locker.<br><em>Your fantasy legacy.</em></h2>
-<p>Revisit your championships, career stats and personal records across leagues and sports.</p>
+<p>Revisit your championships and records across sports. Check the playoff race and see how you’d fare with a rival’s schedule.</p>
 </div>
 </div>
 <div id="wait" hidden><div class="loading" aria-hidden="true"></div><p>Opening your Locker…</p></div>
 <div id="failure" hidden><p role="alert" id="errorText"></p><button type="button" id="retry" class="primary">Try again</button></div>
 <section id="dashboard" hidden>
-<div class="identity"><div id="avatar" aria-hidden="true"></div><div><p class="kicker">Career profile</p><h2 id="handle" tabindex="-1"></h2><p id="detail"></p></div></div>
+<div class="identity"><div id="avatar" aria-hidden="true"></div><div><p class="kicker">Career profile</p><h2 id="handle" tabindex="-1"></h2><p id="detail"></p><button type="button" id="plan" aria-controls="planInfo" aria-expanded="false">Checking plan…</button></div></div>
+<section id="planInfo" class="note planInfo" hidden>
+<h3 id="planTitle">Your plan</h3>
+<p id="planSummary"></p>
+<p>Pro includes league-wide playoff odds and Schedule swap, the full bracket, past standings, league stories, VS rivalries and other managers’ pickup history where available.</p>
+<p id="restoreHelp">Already purchased? In the iPhone app, sign in to this same FantasyLocker account and use <strong>Profile → Your plan → Restore purchases</strong>. Then refresh here.</p>
+<div class="utility"><a id="planApp" href="https://apps.apple.com/app/fantasylocker/id6810377052" rel="noopener" target="_blank">Open iPhone app</a><a href="/support/#purchases" target="_blank" rel="noopener">Purchase help</a><button type="button" id="checkPlan">Refresh plan and results</button></div>
+</section>
 <nav class="tabs" aria-label="My Locker">
 <button type="button" data-page="career">Career</button>
 <button type="button" data-page="champions">Championships</button>
 <button type="button" data-page="records">All-Time Records</button>
 <button type="button" data-page="seasons">Seasons</button>
+<button type="button" data-page="playoffs">Playoffs</button>
+<button type="button" data-page="intel">League Intel</button>
 </nav>
 <div class="filters"><label>Sport<select id="sport" aria-label="Sport"></select></label><label>League<select id="league" aria-label="League"></select></label><button type="button" id="reset" class="quiet">Reset</button></div>
 <div id="notice"></div>

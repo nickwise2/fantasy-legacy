@@ -24,15 +24,20 @@ export function book(payload, extras=[]) {
     throw Error('Incomplete career data')
   const seasons=room.seasons.map(s=>{
     const pf=score(s.points)
-    const matches=extras.filter(r=>id(r.id)===id(s.id) && r.season===s.year &&
-      r.season_complete===true && label(r.sport)===label(s.sport) && label(r.provider)===label(s.provider))
+    const sourceRows=extras.filter(r=>id(r.id)===id(s.id) && r.season===s.year &&
+      label(r.sport)===label(s.sport) && label(r.provider)===label(s.provider))
+    const leagueID=sourceRows.length===1 && /^\d{5,30}$/.test(sourceRows[0].external_league_id)
+      ? String(sourceRows[0].external_league_id) : null
+    const matches=sourceRows.filter(r=>r.season_complete===true)
     const paValues=unique(matches.map(r=>score(r.points_against)).filter(n=>n!==null))
     const aligned=matches.every(r=>pf===null || score(r.points_for)===null || score(r.points_for)===pf)
     const pa=aligned && paValues.length===1 ? paValues[0] : null
-    return {...s,pf,pa,diff:pf!==null && pa!==null ? pf-pa : null}
+    return {...s,leagueID,pf,pa,diff:pf!==null && pa!==null ? pf-pa : null}
   }).sort(newest)
   return {seasons,leagues:room.leagues,summary:room.summary,coverage:room.coverage,
     calculated:room.calculated_at,sports:unique(seasons.map(s=>sportName(s.sport))).sort(),
+    rounds:Array.isArray(payload.playoff_rounds)?payload.playoff_rounds:[],
+    brackets:count(payload.playoff_covered)?payload.playoff_covered:0,
     facts:room.personal_bests??[]}
 }
 export function scope(data,sport='',league='') {
@@ -62,7 +67,16 @@ export function scope(data,sport='',league='') {
     facts.set(fact.kind,group)
   }
   for(const group of facts.values())group.sort((a,b)=>b.value-a.value||newest(a.evidence[0],b.evidence[0])||(a.first_week||0)-(b.first_week||0))
-  return {rows,completed,finals,titles,played,totals,ranked,last,facts}
+  const appearances=completed.filter(s=>s.playoff_appearance===true)
+  const known=completed.filter(s=>typeof s.playoff_appearance==='boolean')
+  const eligible=s=>label(s.provider)==='sleeper'&&label(s.sport)==='football'
+  const football=completed.filter(eligible)
+  const rounds=data.rounds.filter(r=>football.some(s=>id(s.id)===id(r.record_id)&&s.year===r.year))
+  // The service reports coverage as a count, never assign unknown brackets to a specific season.
+  const allFootball=data.seasons.filter(s=>s.complete && eligible(s)).length
+  const covered=data.brackets===allFootball?football.length:football.length===allFootball?data.brackets:null
+  const postseason={appearances,known,rounds,covered,football}
+  return {rows,completed,finals,titles,played,totals,ranked,last,facts,postseason}
 }
 export function personalRecords(view) {
   const list=[]

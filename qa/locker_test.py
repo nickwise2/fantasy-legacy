@@ -1,5 +1,6 @@
 """Isolated UI tests. Only the local static site and mocked service responses are used."""
 from pathlib import Path
+from league_fixture import leagues,exercise
 from playwright.sync_api import sync_playwright
 import os, threading, http.server, functools, json, time
 
@@ -17,14 +18,14 @@ uid='01234567-89ab-4def-8000-000000000000'
 def sample():
     rows=[]
     for i,(yr,w,l,t,finish,pf) in enumerate([(2022,7,5,1,3,1204.66),(2023,10,3,0,1,1536.8),(2024,4,2,0,None,659.8)]):
-        rows.append(dict(id='r'+str(i),year=yr,league_key='a' if i<2 else 'b',sport='football' if i<2 else 'basketball',
+        rows.append(dict(id='r'+str(i),verification='verified',playoff_appearance=i<2,year=yr,league_key='a' if i<2 else 'b',sport='football' if i<2 else 'basketball',
           league_name=['Sunday North','Sunday North','High Court'][i],provider='sleeper',team_name='The Home Team',league_size=12,regular_rank=i+1,points=pf,complete=i<2,finish=finish,wins=w,losses=l,ties=t))
     leagues=[dict(id=s['league_key'],name=s['league_name'],sport=s['sport'],provider=s['provider']) for s in rows[1:]]
-    extras=[dict(id=r['id'],season=r['year'],season_complete=r['complete'],sport=r['sport'],provider=r['provider'],points_for=r['points'],points_against=1254.05) for r in rows]
+    extras=[dict(id=r['id'],external_league_id=str(90000+i),season=r['year'],season_complete=r['complete'],sport=r['sport'],provider=r['provider'],points_for=r['points'],points_against=1254.05) for i,r in enumerate(rows)]
     summary=dict(history_start=2022,wins=21,losses=10,ties=1,games=32,league_count=2,season_count=3,year_count=3,championships=1,win_rate=21.5/32)
     facts=[dict(kind=k,value=v,record_ids=['r0','r1'] if 'cross' in k else ['r1'],first_week=a,last_week=b,league_key='a') for k,v,a,b in [
         ('season_win_streak',6,2,7),('season_ppg',1536.8/13,None,None),('game_score',171.2,3,3),('win_margin',42,7,7),('season_rate',10/13,None,None),('cross_season_win_streak',8,12,6)]]
-    return dict(version='career-honors-v1',trophy_room=dict(version='trophy-room-v1',summary=summary,personal_bests=facts,seasons=rows,leagues=leagues,coverage=dict(weekly_available=True))),extras
+    return dict(version='career-honors-v1',playoff_covered=2,playoff_rounds=[dict(record_id='r1',year=2023,round=2)],trophy_room=dict(version='trophy-room-v1',summary=summary,personal_bests=facts,seasons=rows,leagues=leagues,coverage=dict(weekly_available=True))),extras
 
 def run(browser,engine):
     payload,extras=sample()
@@ -61,6 +62,8 @@ def run(browser,engine):
         if path.startswith('/rest/v1/career_records?') and '&profile_id=eq.'+owner in path:
             if 'pa' in fail:return answer({},502)
             return answer(extras)
+        if path.startswith('/functions/v1/'):
+            return leagues(path,req.post_data_json,answer,fail)
         errors.append('unexpected path');return answer({},404)
     p.route('**/*',route)
     def scan():
@@ -109,6 +112,7 @@ def run(browser,engine):
     assert p.input_value('#league')=='' and '4–2–0' in p.inner_text('#stats')
     assert 'The Home Team' in p.inner_text('#content') and 'Sunday North' not in p.inner_text('#content')
     p.click('#reset')
+    exercise(p,fail,layouts)
     fail.add('honors');p.click('#refresh');p.wait_for_selector('#failure')
     assert p.locator('.title,.season').count()==0
     fail.clear();fail.add('pa');p.click('#retry');p.wait_for_selector('#dashboard')
