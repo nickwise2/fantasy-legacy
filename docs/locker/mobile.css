@@ -1,0 +1,142 @@
+/* Keep long league names, scores and table scrolling within their own panels. */
+.backToTabs{display:none}
+@media(max-width:1024px),(pointer:coarse){
+ #plan,footer a,.utility a,.sheetBody .optIn,.stamp a{min-height:44px}
+ footer a,.utility a,.stamp a{display:inline-flex;align-items:center}
+ #main :is(input:not([type=checkbox]),select){font-size:16px}
+ .tableScroll{overscroll-behavior-inline:contain}
+ .tableScroll.hasColumns:before{content:'More columns  ↔';display:block;position:sticky;left:0;width:fit-content;padding:7px 12px;color:var(--sky);font-size:13px;font-weight:750}
+ .leagueTable th:first-child{min-width:76px;max-width:min(34vw,200px);overflow-wrap:anywhere}
+ .leagueTable thead th{min-width:58px;overflow-wrap:break-word;word-break:normal}
+ .leagueTable thead th:not(:first-child){max-width:160px}
+ .intel label:has(>select){position:relative}
+ .intel label:has(>select):after{content:'';position:absolute;bottom:20px;right:14px;width:7px;height:7px;transform:rotate(45deg);border-right:2px solid var(--sky);border-bottom:2px solid var(--sky);pointer-events:none}
+ .leagueTable td,.leagueTable th{padding:11px 9px}
+ .leagueTable td:not(:first-child){max-width:clamp(146px,47vw,255px);white-space:normal;overflow-wrap:break-word;word-break:normal}
+ .leagueTable td{font-variant-numeric:tabular-nums}
+ .quiet,.jump{max-width:100%;white-space:normal;line-height:1.35}
+ .tabs button,.switches button,.toolbox button{min-width:0;overflow-wrap:normal}
+ .tabs,.filters,.actionRow,.utility,.raceButtons,.raceHero,.intel,.sheetBody{min-width:0}
+ .utility a,.utility button,.actionRow button,.intel .action,.codeRow button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .sheetBody,.planInfo,.noteBody,.joinNote,.historyStats,.secondary,.title,.stat,.fact,.season,.evidence,.factline{min-width:0}
+ .breakdown{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stamp{flex-wrap:wrap;gap:6px 15px}
+ .planInfo .utility{gap:8px 18px}
+ .tabs{flex-wrap:wrap}
+}
+@media(min-width:721px) and (max-width:1024px){
+ .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 12px;border:0}
+ .tabs:has([data-page="intel"][hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}
+ .tabs button{font-size:15px;line-height:1.3;padding:10px 2px;border-bottom:1px solid var(--rule)}
+ .identity{padding-block:22px 16px;gap:15px}
+ #avatar{height:68px}
+ .careerGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stat{padding:14px}
+ .leagueTable :is(th,td){font-size:14px}
+ .section{margin-top:20px}
+ .bar{min-height:66px}
+ .entry{margin-block:26px;gap:28px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .welcome h2,.case h2{font-size:clamp(34px,4.8vw,47px)}
+ .case{padding:20px 22px 32px}
+}
+@media(max-width:720px){
+ .wrap{width:min(92%,640px)}
+ .brand{white-space:nowrap}
+ .bar{gap:7px}
+ #tools{gap:6px}
+ .case{margin-top:24px;padding:16px 18px 26px}
+ .case img{width:min(55%,200px)}
+ .case h2{font-size:clamp(28px,7.5vw,36px);margin:10px 0}
+ .case p:last-child{font-size:15px}
+ .welcome .fine{line-height:1.48}
+ .tabs{background:#081729;border:1px solid #28465f;gap:4px;padding:4px;border-radius:14px;scroll-margin-block-start:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tabs button{border:1px solid transparent;border-radius:9px;padding:7px 2px;text-align:center;font-size:clamp(13px,3.5vw,15px)}
+ .tabs button[aria-current]{background:#16415d;color:#a0ecff;border-color:#357b9a}
+ .tabs button[aria-current]:after{display:none}
+ .backToTabs{display:flex;width:100%;color:var(--sky);align-items:center;justify-content:center;gap:12px;min-height:46px;text-decoration:none;font-size:14px;font-weight:800;border:1px solid var(--rule);border-radius:10px;margin-top:22px}
+ .stamp{margin:12px 0 18px}
+ footer{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:0 4px;padding:10px 0 calc(12px + env(safe-area-inset-bottom))}
+ footer a{font-size:clamp(13px,3.6vw,15px);justify-content:center;min-width:44px}
+ #dashboard>.filters{margin-block:12px 16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .filters select{padding-inline:10px 31px}
+ .filters label:after{right:13px}
+ #dashboard>.filters:has(#yearFilter[hidden]) #reset{grid-area:1/2}
+ #reset{border:1px solid var(--rule);border-radius:8px;justify-content:center;min-width:80px}
+ #content+#stats{margin-top:24px;padding-top:18px;border-top:1px solid var(--rule)}
+ #content>.section:first-child{margin-top:14px}
+ .heading{gap:0 8px}
+ .section{margin-top:20px}
+ .stat{padding:12px}
+ .stat strong{font-size:clamp(20px,6vw,30px);line-height:1.2}
+ .eyeline{letter-spacing:.06em}
+ .historyStats,.secondary,.breakdown,#stats{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .breakdown{padding:9px}
+ .paths .stat,.intel .stat{padding:10px}
+ .paths .eyeline,.intel .eyeline{letter-spacing:.02em}
+ .fact summary{padding:13px 38px 13px 14px}
+ .fact summary strong{font-size:clamp(23px,6.6vw,29px)}
+ .factline{gap:4px 9px}
+ .evidence{padding-inline:14px}
+ .season summary{grid-template-columns:minmax(64px,auto) minmax(0,1fr);column-gap:10px}
+ .title{padding:19px 14px}
+ .trophy{width:min(60%,183px)}
+ .title h4{font-size:20px}
+ .yearLine{min-height:50px;grid-template-columns:.85fr 1.25fr 1fr .9fr}
+ .socialTools{gap:8px;margin:13px 0 18px}
+ .socialTools details,.socialTools #share{flex-basis:100%}
+ .socialTools details summary,.socialTools #share summary{padding:11px 42px 11px 14px;min-height:48px}
+ .sheetBody{padding:14px}
+ .cardGrid{grid-template-columns:minmax(0,1fr);gap:15px}
+ #card{justify-self:center;width:min(100%,296px)}
+ .sheetBody .actionRow{gap:6px 10px}
+ .sheetBody .optIn{font-size:14px;line-height:1.4}
+ .sheetBody .pillSave{border-radius:10px}
+ .sheetBody .actionRow .jump{justify-content:center}
+ #shareText,#inviteCaption{font-size:14px;overflow-wrap:anywhere}
+ .codeRow{gap:4px 12px}
+ .codeRow strong{overflow-wrap:anywhere;letter-spacing:.02em}
+ .planInfo{padding:14px}
+ .planInfo .utility{gap:6px 16px}
+ .planInfo .utility button{width:100%}
+ .raceBody,.intel{margin-top:12px}
+ .racePanel,.raceBody,.noteBody,.intel,.paths{gap:12px}
+ .raceFilters{margin-block:4px 12px;grid-template-columns:minmax(0,1fr)}
+ .raceFilters label:first-child,.raceFilters label:nth-child(2){grid-area:auto/1/auto/-1}
+ .raceHero,.paths{padding:14px;gap:12px}
+ .raceHero>div{flex:1 1 115px;min-width:0}
+ .raceHero strong{font-size:clamp(34px,9.7vw,50px)}
+ .teamRecord{font-size:clamp(24px,7vw,32px)}
+ .toolbox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-block:12px 16px;gap:6px}
+ .toolbox button{padding:7px 4px;line-height:1.3;border-radius:9px}
+ .toolbox button:last-child:nth-child(odd){grid-column:1/-1}
+ .intel .secondary{grid-template-columns:minmax(0,1fr)}
+ .switches button,.toolbox button{font-size:clamp(13px,3.6vw,15px)}
+ .intro .raceFilters,.intel .raceFilters{margin:0}
+ .wrapStory{min-height:min(390px,65svh);padding:18px;gap:12px}
+ .wrapStory strong{font-size:clamp(29px,8.5vw,42px)}
+ .note summary{min-height:48px}
+ .tableScroll{max-width:100%;max-height:max(200px,64svh)}
+ .leagueTable :is(th,td){padding:10px 8px;font-size:13px}
+}
+@media(min-width:430px) and (max-width:720px){
+ .tabs:not(:has([data-page="intel"][hidden])){grid-template-columns:.82fr 1.1fr 1.18fr}
+ .tabs button{font-size:14px}
+}
+@media(max-width:429px){
+ .sheetBody .actionRow,.codeRow{flex-direction:column;align-items:stretch}
+ .sheetBody .actionRow button,.sheetBody .pillSave{width:100%}
+ .codeRow strong{text-align:center}
+ #commTools .pillSave{padding-inline:8px}
+}
+@media(max-width:359px){
+ .brand{font-size:17px;gap:4px}
+ .brand img{width:26px;height:26px}
+ .bar .quiet{font-size:13px}
+ .paths .secondary{grid-template-columns:minmax(0,1fr)}
+ .stat{padding:10px}
+ .stat .eyeline{letter-spacing:.01em}
+ #plan{font-size:13px;padding-inline:9px}
+ .raceHero>div{flex-basis:100%}
+ .cardGrid,.sheetBody{padding-inline:11px}
+ .switches button,.toolbox button{font-size:12.5px}
+}

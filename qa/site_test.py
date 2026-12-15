@@ -64,12 +64,25 @@ with sync_playwright() as pw:
   for path in sorted(pages):
    p.goto(origin+path,wait_until='load')
    k=name+path;results[k]={}
-   for width in [320,375,393,768,1024,1440]:
+   for width in [320,360,375,393,430,667,691,768,844,930,940,1024,1440]:
     p.set_viewport_size({'width':width,'height':860})
     p.evaluate("document.fonts.ready")
     p.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
     overflow=p.evaluate('document.documentElement.scrollWidth - innerWidth')
     check(overflow<=1,name,path,width,overflow)
+    if width in (320,375,844) and path!='/locker/':
+     p.locator('#menu').click()
+     check(p.locator('#links').is_visible(),name,path,width,'menu opens')
+     check(p.locator('#links a').evaluate_all('links=>links.every(x=>x.offsetHeight>=44 && x.getBoundingClientRect().right<=innerWidth)'),name,path,width,'menu links fit')
+     p.locator('#menu').click()
+     check(p.locator('footer nav a, #creator select, main nav a').evaluate_all('items=>items.every(x=>!x.offsetHeight || x.offsetHeight>=44)'),name,path,width,'touch size')
+     if p.locator('.contents').count():
+      p.locator('.contents summary').click()
+      link=p.locator('.contents nav a').first
+      target=link.get_attribute('href')
+      link.click()
+      check(p.evaluate('s=>location.hash===s && !document.querySelector(".contents").open',target),name,path,width,'section link')
+      p.evaluate("window.scrollTo(0,0)")
     if width in (375,1440) and path=='/':p.screenshot(path=key+name+str(width)+'.png')
     if path==guide and width in (375,1440):
      p.screenshot(path='swap-'+name+str(width)+'.png',full_page=True)
@@ -122,7 +135,7 @@ with sync_playwright() as pw:
   c.click('#demoBar a');c.wait_for_selector('#signup[aria-pressed=true]')
   check(c.locator('#planApp').get_attribute('href')==placements[0]['Direct App Store link'],name,'signup channel')
   c.click('.brand');c.wait_for_selector('#showcase');c.wait_for_load_state('load')
-  c.locator('a[href*="/schedule-comparison/"]').first.click()
+  c.locator('a[href*="/schedule-comparison/"]').filter(visible=True).first.click()
   c.wait_for_selector('#share-swap',state='attached');c.wait_for_load_state('load')
   check('via=sleeper-football' in c.url,name,'incoming challenge URL',c.url)
   check(all(a.get_attribute('href')==placements[0]['Direct App Store link'] for a in c.locator('a[href*="apps.apple.com"]').all()),name,'preserve placement on challenge', [a.get_attribute('href') for a in c.locator('a[href*="apps.apple.com"]').all()])

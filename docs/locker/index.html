@@ -15,7 +15,8 @@
 <link rel="stylesheet" href="locker.css?v=mobile1">
 <link rel="stylesheet" href="league.css">
 <link rel="stylesheet" href="sharing.css">
-<script type="module" src="locker.js?v=mobile1"></script>
+<link rel="stylesheet" href="mobile.css?v=phones2">
+<script type="module" src="locker.js?v=phones2"></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -76,7 +77,7 @@
 <div class="utility"><a id="planApp" href="https://apps.apple.com/app/fantasylocker/id6810377052" rel="noopener" target="_blank">Get the iPhone app</a><a href="/support/#purchases" target="_blank" rel="noopener">Purchase help</a><button type="button" id="checkPlan">Refresh plan and results</button></div>
 </section>
 <section class="joinNote" id="inviteMatch" hidden aria-label="Your invitation"><h3 id="joinTitle"></h3><p id="joinStatus" role="status"></p><div class="actionRow"><button class="jump" id="joinOpen" type="button" hidden>Open my record</button><button type="button" id="joinDismiss" class="quiet">Dismiss</button></div></section>
-<nav class="tabs" aria-label="My Locker">
+<nav class="tabs" id="sections" tabindex="-1" aria-label="My Locker">
 <button type="button" data-page="career">Career</button>
 <button type="button" data-page="champions">Championships</button>
 <button type="button" data-page="records">All-Time Records</button>
@@ -121,6 +122,7 @@
 </details>
 </div>
 <div id="content"></div>
+<button type="button" id="backToTabs" class="backToTabs">Back to Locker tabs <span aria-hidden="true">↑</span></button>
 <div class="stamp"><span id="updated"></span><a href="/imports/#coverage">Missing history?</a></div>
 </section>
 <p id="status" class="visually-hidden" role="status"></p>
