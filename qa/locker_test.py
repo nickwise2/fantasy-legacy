@@ -109,6 +109,9 @@ def run(browser,engine):
             p.set_viewport_size(dict(width=width,height=875))
             p.evaluate('document.fonts.ready')
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(engine,label,width)
+            if label in ('signup','login','confirmed') and width in (320,375,430):
+                button=p.locator('#submit').bounding_box()
+                assert button['height']>=44 and button['y']+button['height']<=(568 if width==320 else 650),(engine,label,width,button)
             if (engine,width) in [('webkit',375),('chrome',1440)]:
                 p.screenshot(path=out/(label+engine+'.png'),full_page=True)
         scan()
@@ -143,6 +146,7 @@ def run(browser,engine):
     p.goto(url+'?code=synthetic&via=instagram')
     p.wait_for_selector('#confirmNotice')
     assert p.url==url and not p.is_visible('#dashboard')
+    layouts('confirmed')
     p.goto(url+'?callback=1#error=expired')
     p.wait_for_selector('#loginError')
     assert p.url==url
