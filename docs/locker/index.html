@@ -8,13 +8,13 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src https://mxpsrrqazusaiqmskstm.supabase.co; img-src 'self' blob:; worker-src 'none'">
 <title>My Locker | FantasyLocker</title>
-<meta name="description" content="Sign in with your FantasyLocker account to explore your personal career profile, championships, all-time records, playoff race and league comparisons.">
+<meta name="description" content="Explore a sample fantasy career or start your free Locker in the browser. Connect Sleeper, revisit titles and compare seasons across leagues and sports.">
 <link rel="canonical" href="https://fantasylockerapp.com/locker/">
 <meta property="og:title" content="My Locker | FantasyLocker">
 <link rel="icon" href="/assets/mark.webp">
-<link rel="stylesheet" href="locker.css">
+<link rel="stylesheet" href="locker.css?v=career2">
 <link rel="stylesheet" href="league.css">
-<script type="module" src="locker.js?v=league1"></script>
+<script type="module" src="locker.js?v=career2"></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -27,18 +27,26 @@
 <h1 class="visually-hidden">My FantasyLocker</h1>
 <div id="entry" class="entry">
 <section class="welcome">
-<p class="kicker">Manager sign in</p>
-<h2>Open your <em>Locker.</em></h2>
-<p>Use the same email and password you use in the FantasyLocker app.</p>
+<p class="kicker" id="authLabel">Manager sign in</p>
+<h2><span id="verb">Open</span> your <em>Locker.</em></h2>
+<p id="intro">Use your FantasyLocker email and password. Your iPhone account works here too.</p>
+<div class="accountMode" role="group" aria-label="Account access">
+<button id="signin" type="button" aria-pressed="true" disabled>Sign in</button>
+<button id="signup" type="button" aria-pressed="false" disabled>Create free account</button>
+</div>
+<p id="confirmNotice" class="success" role="status" hidden></p>
 <noscript><p>Enable JavaScript to sign in.</p></noscript>
 <form id="login" method="post" action="/locker/">
 <label for="email">FantasyLocker email</label>
 <input type="email" id="email" autocomplete="username" placeholder="you@example.com" required maxlength="254" autocapitalize="none" spellcheck="false">
 <label for="password">Password</label>
 <div class="pass"><input type="password" id="password" maxlength="1024" required autocomplete="current-password"><button type="button" id="reveal" aria-pressed="false">Show</button></div>
+<p class="fine" id="consent" hidden>Use at least 8 characters. By creating an account, you agree to the <a target="_blank" href="/terms/" rel="noopener">Terms</a> and acknowledge the <a target="_blank" href="/privacy/" rel="noopener">Privacy Policy</a>.</p>
 <p class="alert" id="loginError" role="alert" hidden></p>
 <button class="primary" id="submit" disabled>Sign in <span aria-hidden="true">→</span></button>
 </form>
+<button type="button" id="resend" class="jump" hidden>Resend confirmation email</button>
+<a class="sampleLink" href="/locker/?sample=1">Explore a sample Locker without signing up →</a>
 <p class="fine">Your session stays in this page. Reloading or closing it signs you out here. <a href="/support/#sign-in">Need help?</a></p>
 </section>
 <div class="case">
@@ -51,13 +59,19 @@
 <div id="wait" hidden><div class="loading" aria-hidden="true"></div><p>Opening your Locker…</p></div>
 <div id="failure" hidden><p role="alert" id="errorText"></p><button type="button" id="retry" class="primary">Try again</button></div>
 <section id="dashboard" hidden>
-<div class="identity"><div id="avatar" aria-hidden="true"></div><div><p class="kicker">Career profile</p><h2 id="handle" tabindex="-1"></h2><p id="detail"></p><button type="button" id="plan" aria-controls="planInfo" aria-expanded="false">Checking plan…</button></div></div>
+<div id="demoBar" hidden><div><strong>Sample Locker</strong><p>Illustrative seasons. Connect your own account for live league tools.</p></div><a href="/locker/?start=1">Start free →</a></div>
+<div class="identity"><div id="avatar" aria-hidden="true"></div><div><p class="kicker">Career profile</p><h2 id="handle" tabindex="-1"></h2><p id="detail"></p><button type="button" id="plan" aria-controls="planInfo" aria-expanded="false">Checking plan…</button></div>
+<button type="button" id="connections" aria-expanded="false" aria-controls="connectPanel">Connect Sleeper</button></div>
+<section id="connectPanel" hidden aria-label="Sleeper connection">
+<div id="connectSteps"></div>
+<p id="connectionMessage" role="status" hidden></p>
+</section>
 <section id="planInfo" class="note planInfo" hidden>
 <h3 id="planTitle">Your plan</h3>
 <p id="planSummary"></p>
 <p>Pro includes league-wide playoff odds and Schedule swap, the full bracket, past standings, league stories, VS rivalries and other managers’ pickup history where available.</p>
 <p id="restoreHelp">Already purchased? In the iPhone app, sign in to this same FantasyLocker account and use <strong>Profile → Your plan → Restore purchases</strong>. Then refresh here.</p>
-<div class="utility"><a id="planApp" href="https://apps.apple.com/app/fantasylocker/id6810377052" rel="noopener" target="_blank">Open iPhone app</a><a href="/support/#purchases" target="_blank" rel="noopener">Purchase help</a><button type="button" id="checkPlan">Refresh plan and results</button></div>
+<div class="utility"><a id="planApp" href="https://apps.apple.com/app/fantasylocker/id6810377052" rel="noopener" target="_blank">Get the iPhone app</a><a href="/support/#purchases" target="_blank" rel="noopener">Purchase help</a><button type="button" id="checkPlan">Refresh plan and results</button></div>
 </section>
 <nav class="tabs" aria-label="My Locker">
 <button type="button" data-page="career">Career</button>
@@ -67,13 +81,20 @@
 <button type="button" data-page="playoffs">Playoffs</button>
 <button type="button" data-page="intel">League Intel</button>
 </nav>
-<div class="filters"><label>Sport<select id="sport" aria-label="Sport"></select></label><label>League<select id="league" aria-label="League"></select></label><button type="button" id="reset" class="quiet">Reset</button></div>
+<div class="filters"><label>Sport<select id="sport" aria-label="Sport"></select></label><label>League<select id="league" aria-label="League"></select></label><label id="yearFilter">Season<select id="year" aria-label="Season"></select></label><button type="button" id="reset" class="quiet">Reset</button></div>
 <div id="notice"></div>
 <div id="stats"></div>
+<details id="share" hidden>
+<summary>Share career summary</summary>
+<p class="sub">Only this text is copied. Your username, team and league names stay private.</p>
+<p id="shareText"></p>
+<button class="jump" type="button" id="copySummary">Copy summary</button>
+<span id="copyResult" role="status"></span>
+</details>
 <div id="content"></div>
 <div class="stamp"><span id="updated"></span><a href="/imports/#coverage">Missing history?</a></div>
 </section>
 <p id="status" class="visually-hidden" role="status"></p>
 </main>
-<footer class="wrap"><span>FantasyLocker</span><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/support/">Support</a></footer>
+<footer class="wrap"><span>FantasyLocker</span><a href="https://apps.apple.com/app/fantasylocker/id6810377052">iPhone app</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/support/">Support</a></footer>
 </body></html>

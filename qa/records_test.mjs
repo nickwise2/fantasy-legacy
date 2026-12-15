@@ -52,3 +52,55 @@ test('An incomplete response or duplicate season cannot silently change the care
   payload.trophy_room.seasons.shift()
   assert.throws(()=>book(payload))
 })
+
+import {sampleBook} from '../docs/locker/sample.js'
+import {channels,campaignURL,routeCampaigns} from '../docs/assets/channels.js'
+
+test('A year scopes all evidence and postseason finishes within the selected league and sport',()=>{
+  const {payload,extras}=fixture()
+  const data=book(payload,extras)
+  const season=scope(data,'Football','one','2021')
+  assert.equal(season.totals.wins,8)
+  assert.equal(season.totals.championships,1)
+  assert.deepEqual(seasonRecords(season).find(r=>r.key==='pfMax').items.map(i=>i.evidence[0].id),['b'])
+  assert.equal(season.facts.has('cross_season_win_streak'),false)
+  assert.equal(scope(data,'Football','','2021').totals.wins,8)
+  assert.equal(scope(data,'Football','one','2022').totals.games,0)
+})
+test('Public sample record and championships reconcile across sports',()=>{
+  const d=sampleBook()
+  const f=scope(d,'Football'),b=scope(d,'Basketball')
+  assert.equal(mark(d.summary),'85–51–0')
+  assert.equal(mark(f.totals),'58–38–0')
+  assert.equal(mark(b.totals),'27–13–0')
+  assert.equal(d.summary.championships,3)
+  assert.equal(f.titles.length,2)
+  assert.equal(b.titles.length,1)
+  assert.equal(scope(d,'','','2024').totals.league_count,3)
+})
+test('Apple campaigns isolate placements and never forward arbitrary parameters',()=>{
+  const visited=new Set()
+  for(const via of Object.keys(channels)){
+    const url=new URL(campaignURL(via))
+    assert.equal(url.origin,'https://apps.apple.com')
+    assert.equal(url.pathname,'/app/apple-store/id6810377052')
+    assert.equal(url.searchParams.get('pt'),'129434149')
+    assert.equal(url.searchParams.get('mt'),'8')
+    const token=url.searchParams.get('ct')
+    assert.match(token,/^[a-zA-Z0-9]{1,40}$/)
+    assert(!visited.has(token))
+    visited.add(token)
+  }
+  const anchor=href=>({href,getAttribute:()=>href})
+  for(const query of ['via=__proto__','via=foo','via=x&via=email','via=constructor','']){
+    const a=anchor('https://apps.apple.com/app/fantasylocker/id6810377052')
+    routeCampaigns(new URL('https://fantasylockerapp.com/?'+query),[a])
+    assert(!a.href.includes('ct='))
+  }
+  const links=['/locker/?start=1','/imports/#sleeper','#inside','mailto:support@fantasylockerapp.com','https://support.apple.com/','https://apps.apple.com/app/fantasylocker/id6810377052'].map(anchor)
+  routeCampaigns(new URL('https://fantasylockerapp.com/?via=instagram&extra=secret#history'),links)
+  assert.equal(links[0].href,'https://fantasylockerapp.com/locker/?start=1&via=instagram')
+  assert.equal(links[1].href,'https://fantasylockerapp.com/imports/?via=instagram#sleeper')
+  for(const a of links.slice(2,5))assert.equal(a.href,a.getAttribute())
+  assert.equal(links[5].href,campaignURL('instagram'))
+})

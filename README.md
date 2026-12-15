@@ -1,6 +1,6 @@
 # FantasyLocker website
 
-[Download FantasyLocker on the App Store](https://apps.apple.com/app/fantasylocker/id6810377052) for iPhone with iOS 17 or later. It’s free to download. Apple shows local prices for optional purchases.
+[Explore a sample Locker](https://fantasylockerapp.com/locker/?sample=1) or [open My Locker](https://fantasylockerapp.com/locker/) in your browser. [Download FantasyLocker on the App Store](https://apps.apple.com/app/fantasylocker/id6810377052) for iPhone with iOS 17 or later. It’s free to download. Apple shows local prices for optional purchases.
 
 The public release checked December 14, 2026 is version 1.1. Sleeper supports available football and basketball history after ownership verification. New Fantrax and Fleaflicker lookups are public previews only. Existing saved history remains accessible. See [connection help](docs/imports/index.html).
 
@@ -10,13 +10,19 @@ Before release, check provider limits, plan gates, pricing language and screensh
 
 ## Organic launch
 
-The career gallery leads with illustrative football records. The schedule comparison page uses the SleeperScheduleDec26 Apple campaign link. Other install buttons use the standard store URL. The share button passes only public text and the canonical page URL. The interest page only prepares a mail draft. It has no list service or analytics. Keep the fallback visible. Self-hosted font licenses live beside the fonts.
+The homepage and read-only demo use the same illustrative career across football and basketball. Public links with a recognized via parameter, for example [football](https://fantasylockerapp.com/?via=sleeper-football), [basketball](https://fantasylockerapp.com/?via=sleeper-basketball) and [Reddit](https://fantasylockerapp.com/?via=reddit-sleeper), decorate internal links and outbound Apple links. Untagged schedule comparisons keep the original SleeperScheduleDec26 Apple campaign. Other untagged pages retain their ordinary App Store link. No web analytics, browser storage, referral claim, user matching or activation event is added. Only Apple can report qualifying store activity. These links cannot measure browser usage, signups or older posts.
+
+Generate the private HTML and CSV link sheets with `QA_OUT=/path/outside/checkout node qa/channel_links.mjs`. Each placement has a fixed Apple ct token and one shared provider token. A channel follows explicit site navigation only. Never add account, league or personal identifiers. Check the [Apple campaign report](https://developer.apple.com/help/app-store-connect-analytics/acquisition/campaign-links) after its threshold is met.
+
+The share button passes only public text and the canonical page URL. The interest page only prepares a mail draft. It has no list service or analytics. Keep the fallback visible. Self-hosted font licenses live beside the fonts.
 
 To test, install Beautiful Soup, Playwright with Chromium and WebKit, and axe-core in a separate environment. Set AXE_JS to the absolute path to axe.min.js and QA_OUT to a scratch directory outside this checkout. Use CHROME_BIN to select installed Chrome if needed. Run `python3 qa/site_test.py` and check the generated evidence before merging. Test keyboard, VoiceOver, mail draft handling and live destinations separately. Do not publish any private development reports or mobile source.
 
 ## Browser Locker
 
-[My Locker](https://fantasylockerapp.com/locker/) uses the existing FantasyLocker email sign-in. It reads the current profile, private career-honors Trophy Room and matching season points against. No account creation, provider connection, purchase, entitlement or history edits are available here. Refresh within the page for new data. Reloading clears the in-memory session. Web sign-out is local to this session.
+[My Locker](https://fantasylockerapp.com/locker/) uses the existing FantasyLocker email sign-in. It reads the current profile, private career-honors Trophy Room and matching season points against. The browser can register a new account, resend confirmation, verify Sleeper with a temporary username, confirm restoration and request a scoped sync of a verified connection. Each connection writes through the existing authenticated import-sleeper-v2 service. A pending import is distinct from a failed verification. Purchase, entitlement changes and manual history edits remain outside the browser. Career filters include year, league and sport. Sharing copies only a manager-approved statistical summary. The sample and its filters run without account access or network requests to providers. Refresh within the page for new data. Reloading clears the in-memory session. Web sign-out is local to this session.
+
+Before enabling browser registration, allow the exact HTTPS redirect `https://fantasylockerapp.com/locker/` in the Supabase authentication settings. Keep the existing iPhone callback and site URL. Confirmation opens the sign-in form. The browser does not trust incoming URL tokens as a session. Test a real email link from a controlled account separately from the mocked tests.
 
 Playoffs uses playoff-race and the existing career-honors record book. League Intel uses my-locker-v2, league-wrapped and locker-league. Deploy the authenticated locker-league service before the browser assets. Membership display is informational. Each service enforces its own account ownership and membership rules. Season Wrap preview can archive a personal recap. The 2027 baseball check leaves career totals untouched.
 

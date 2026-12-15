@@ -27,7 +27,7 @@ header{background:#050e19e6;border-bottom:1px solid var(--rule)}
 #tools{gap:24px}
 #out{padding-inline:15px;border-radius:10px;border:1px solid #42637d}
 main{flex:1}
-footer{gap:22px;font-size:14px;color:var(--dim);border-top:1px solid var(--rule);padding:24px 0}
+footer{flex-wrap:wrap;gap:12px 22px;font-size:14px;color:var(--dim);border-top:1px solid var(--rule);padding:24px 0}
 footer span{margin-right:auto;font-weight:800}
 footer a{color:inherit}
 .entry{margin:clamp(36px,6vh,86px) auto;display:grid;grid-template-columns:1fr 1.18fr;align-items:center;gap:clamp(48px,7vw,100px);max-width:1080px}
@@ -169,4 +169,49 @@ details[open] summary:after{transform:rotate(225deg)}
  .season summary:after{right:15px}
  .stamp{align-items:start;flex-wrap:wrap}
  footer{justify-content:center}
+}
+
+.accountMode{display:flex;gap:5px;background:#030d1a;border:1px solid var(--rule);border-radius:12px;padding:4px;margin-top:20px}
+.accountMode button{flex:1 1 auto;font-size:14px;padding:0 6px;color:var(--dim)}
+.accountMode [aria-pressed=true]{border-radius:8px;background:#1a3d57;color:var(--sky)}
+#login{margin-top:18px}
+#consent,.sampleLink{display:block;margin-top:14px;font-size:14px}
+.sampleLink{font-weight:800;padding-block:12px}
+.success{color:#a2efd8;background:#0d2b2b;border:1px solid #28664f;padding:14px 16px;margin:15px 0;border-radius:12px;font-size:15px}
+#demoBar,.yearLine,.codeRow{display:flex;align-items:center;gap:8px 18px;justify-content:space-between;flex-wrap:wrap}
+#demoBar{margin-top:24px;background:#13263a;border-left:4px solid var(--gold);padding:16px 20px;border-radius:6px}
+#demoBar strong{color:var(--gold)}
+#demoBar p{color:var(--dim);font-size:14px}
+#demoBar a{font-weight:800;padding-block:9px}
+#yearFilter{width:172px}
+#share{margin:14px 0 0;color:var(--dim);font-size:14px;max-width:690px}
+#share summary{font-weight:800;color:var(--sky);padding:10px 0;list-style:inside}
+#shareText{font-size:16px;color:var(--ink);padding:12px 14px;margin-top:10px;background:var(--card);border:1px solid var(--rule);border-radius:10px;user-select:all}
+#copyResult{margin-left:10px}
+.identity>div:nth-child(2){flex:1;min-width:0}
+#connections{background:#122c43;border:1px solid #417089;border-radius:10px;font-size:14px;color:var(--sky);padding:8px 16px}
+#connections[aria-expanded=true]{color:var(--ink)}
+#connectPanel{padding:clamp(16px,3vw,28px);max-width:710px;margin-bottom:14px;background:linear-gradient(110deg,#11283d,#091929);border:1px solid #3d6584;border-radius:16px}
+#connectPanel form{margin:14px 0}
+#connectPanel h3{font-size:23px;letter-spacing:-.03em}
+#connectPanel .sub{margin-top:10px;line-height:1.65}
+#connectPanel .primary{margin:14px 0;justify-content:center;max-width:360px}
+#sleeperName{max-width:360px}
+#deadline{color:var(--gold);font-variant-numeric:tabular-nums}
+.codeRow{padding:10px 14px;background:#071524;border-radius:10px;margin-block:12px}
+.codeRow strong{user-select:all;font-size:20px}
+.series{margin:14px 0 20px;border-top:1px solid var(--rule)}
+.yearLine{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}
+.yearLine b,.yearLine:hover span{color:var(--sky)}
+.yearLine span:nth-child(4){color:var(--gold)}
+.yearLine .sub{text-align:right;margin:0}
+@media(max-width:720px){
+ #yearFilter{width:100%;grid-area:1/2}
+ .filters label:nth-child(2){grid-row:2;grid-column:1/3}
+ #reset{grid-column:2;min-height:32px}
+ .identity{display:grid;grid-template-columns:auto 1fr}
+ #connections{grid-column:1/-1}
+ .yearLine{font-size:13px;gap:4px;grid-template-columns:.77fr 1fr 1fr 1fr}
+ .yearLine .sub{display:none}
+ .accountMode button{font-size:13px}
 }

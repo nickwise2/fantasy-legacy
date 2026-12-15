@@ -2,7 +2,7 @@ from bs4 import BeautifulSoup as B
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 from contextlib import contextmanager
-import http.server,threading,functools,json,sys,urllib.parse,xml.etree.ElementTree as ET,os,hashlib
+import subprocess,csv,http.server,threading,functools,json,sys,urllib.parse,xml.etree.ElementTree as ET,os,hashlib
 base=Path(__file__).resolve().parents[1]/'docs'
 class Quiet(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
@@ -18,6 +18,9 @@ if not Path(os.environ["AXE_JS"]).is_file():raise RuntimeError('Set AXE_JS to th
 out=Path(os.environ["QA_OUT"]).resolve()
 if Path(__file__).resolve().parents[1] in out.parents or out==Path(__file__).resolve().parents[1]: raise ValueError("Write outside the checkout")
 out.mkdir(exist_ok=True,parents=True)
+subprocess.run(['node',str(base.parent/'qa/channel_links.mjs')],check=True)
+with (out/'apple-links.csv').open() as links:
+ placements=list(csv.DictReader(links))
 os.chdir(out)
 errors=[];downloads=0;seen=set(); results={}; exts=set()
 def check(ok,*args):
@@ -93,6 +96,38 @@ with sync_playwright() as pw:
     p.set_viewport_size({'width':375,'height':800})
     results[k]['mobile']=p.evaluate("async()=> (await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})).violations.map(v=>[v.id,v.nodes[0].target])")
     check(not results[k]['mobile'] and not results[k]['axe'],name,path,'axe')
+  # Direct placement links must retain their Apple token across public pages and the demo.
+  c=browser.new_page()
+  c.set_default_timeout(4500)
+  unexpected=[]
+  def static(r):
+   if r.request.url.startswith(origin+'/'):return r.continue_()
+   unexpected.append(urllib.parse.urlsplit(r.request.url).hostname)
+   r.abort()
+  c.route('**/*',static)
+  c.on('pageerror',lambda e:errors.append(['JS',str(e)[:90]]))
+  for placement in placements:
+   via=placement['Website link'].replace(prod,origin)
+   dest=placement['Direct App Store link']
+   c.goto(via+'&unused=private')
+   check(all(a.get_attribute('href')==dest for a in c.locator('a[href*="apps.apple.com"]').all()),name,via,'campaign')
+   check(c.evaluate('localStorage.length+sessionStorage.length')==0,name,'storage')
+   check('unused' not in c.locator('#tour').get_attribute('href'),name,'arbitrary field')
+  c.goto(origin+'/?via=sleeper-football')
+  for sport,summary in [('Basketball','27–13–0'),('Football','58–38–0'),('','85–51–0'),('Football','58–38–0')]:
+   c.locator('[data-sport="'+sport+'"]').click()
+   check(c.locator('#sampleWins').text_content()==summary,name,sport,'sample record')
+  c.click('#tour');c.wait_for_selector('#demoBar')
+  check('58–38–0' in c.inner_text('#stats') and 'via=sleeper-football' in c.url,name,'tour')
+  c.click('#demoBar a');c.wait_for_selector('#signup[aria-pressed=true]')
+  check(c.locator('#planApp').get_attribute('href')==placements[0]['Direct App Store link'],name,'signup channel')
+  c.click('.brand');c.wait_for_selector('#showcase');c.wait_for_load_state('load')
+  c.locator('a[href*="/schedule-comparison/"]').first.click()
+  c.wait_for_selector('#share-swap',state='attached');c.wait_for_load_state('load')
+  check('via=sleeper-football' in c.url,name,'incoming challenge URL',c.url)
+  check(all(a.get_attribute('href')==placements[0]['Direct App Store link'] for a in c.locator('a[href*="apps.apple.com"]').all()),name,'preserve placement on challenge', [a.get_attribute('href') for a in c.locator('a[href*="apps.apple.com"]').all()])
+  check(not unexpected,name,'nonlocal requests',unexpected)
+  c.close()
   for mode in ['native','copy','cancel','denied']:
    tab=browser.new_page()
    tab.add_init_script("""const mode='%s'; window.sent=[];

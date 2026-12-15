@@ -1,4 +1,5 @@
-'use strict';
+import {routeCampaigns} from "./channels.js"
+routeCampaigns(new URL(location.href),document.querySelectorAll("a[href]"))
 const menu = document.querySelector('#menu'), links = document.querySelector('#links');
 const mobile = matchMedia('(max-width: 930px)');
 function setMenu(open) {

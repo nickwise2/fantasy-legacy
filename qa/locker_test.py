@@ -2,7 +2,7 @@
 from pathlib import Path
 from league_fixture import leagues,exercise
 from playwright.sync_api import sync_playwright
-import os, threading, http.server, functools, json, time
+import datetime, urllib.parse, os, threading, http.server, functools, json, time
 
 out=Path(os.environ["QA_OUT"]).resolve()
 base=Path(__file__).resolve().parents[1]
@@ -44,6 +44,11 @@ def run(browser,engine):
             return r.fulfill(status=status,headers=headers,content_type='application/json',body=json.dumps(body))
         if req.method=='OPTIONS':return answer({})
         calls.append(path.split('?')[0])
+        if path.startswith('/auth/v1/signup?') or path.startswith('/auth/v1/resend?'):
+            assert urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)=={'redirect_to':['https://fantasylockerapp.com/locker/']}
+            assert 'via' not in req.post_data and 'qa@example.invalid' in req.post_data
+            if 'signup?' in path:assert req.post_data_json['code_challenge_method']=='s256'
+            return answer(dict(id=uid,identities=[],email='qa@example.invalid'))
         if path.startswith('/auth/v1/token?grant_type=password'):
             if 'login' in fail:return answer(dict(code='invalid_credentials',message='bad sign-in'),400)
             return answer(dict(access_token='qa-synthetic',refresh_token='qa-only',expires_in=3600,expires_at=int(time.time())+3600,token_type='bearer',user=dict(id=owner,email='qa@example.invalid',aud='authenticated',user_metadata={},app_metadata={})))
@@ -62,6 +67,28 @@ def run(browser,engine):
         if path.startswith('/rest/v1/career_records?') and '&profile_id=eq.'+owner in path:
             if 'pa' in fail:return answer({},502)
             return answer(extras)
+        if path.startswith('/rest/v1/platform_accounts?'):
+            assert 'profile_id=eq.'+owner in path and 'ownership_status=eq.verified' in path
+            return answer([dict(id='linked',external_username='Roster',ownership_status='verified')] if 'linked' in fail else [])
+        if path=='/functions/v1/import-sleeper-v2':
+            q=req.post_data_json
+            if q['action']=='sync':
+                assert q==dict(action='sync',account_id='linked')
+                return answer(dict(records=2,account_id='linked',reconciled=True))
+            assert q['verification_method']=='username_v1'
+            if q['action']=='start':
+                assert q['username']=='Coach'
+                return answer(dict(code='FL01234567890123456789' if 'long' in fail else 'CoacA2B3C4D5',challenge_id='proof',verification_method='username_v1',
+                  expires_at=datetime.datetime.fromtimestamp(time.time()+900,datetime.timezone.utc).isoformat(),sleeper_username='Coach'))
+            assert q['challenge_id']=='proof' and q['code']=='CoacA2B3C4D5'
+            if 'expired' in fail:return answer(dict(code='verification_expired'),409)
+            if 'wrong' in fail:return answer(dict(code='username_wrong_account'),409)
+            if 'duplicate' in fail:return answer(dict(error='This Sleeper account is already connected to another FantasyLocker profile'),409)
+            if 'pending' in fail:return answer(dict(code='username_pending',retry_after_seconds=1),409)
+            if q['action']=='verify':return answer(dict(records=0,account_id='linked',reconciled=False),202)
+            assert q['action']=='check_restored'
+            if 'restoring' in fail:return answer(dict(code='username_restore_pending',retry_after_seconds=1),409)
+            return answer(dict(account_id='linked',restored=True))
         if path.startswith('/functions/v1/'):
             return leagues(path,req.post_data_json,answer,fail)
         errors.append('unexpected path');return answer({},404)
@@ -84,7 +111,42 @@ def run(browser,engine):
         p.fill('#email','qa@example.invalid')
         p.fill('#password','fake-for-local-test')
         p.click('#submit')
+    p.add_init_script('window.copied=[];Object.defineProperty(navigator,"clipboard",{value:{writeText:async t=>window.copied.push(t)}})')
+    p.goto(url+'?sample=1&sport=Basketball&via=sleeper-basketball')
+    p.wait_for_selector('#demoBar')
+    assert '27–13–0' in p.inner_text('#stats')
+    assert not p.is_visible('#share') and not p.is_visible('#connections') and not p.is_visible('#plan')
+    assert not p.is_visible('[data-page=intel]') and not p.is_visible('[data-page=playoffs]')
+    p.click('#reset')
+    p.click('[data-page=champions]')
+    assert p.locator('.title').count()==3
+    layouts('sample')
+    p.click('[data-page=seasons]')
+    p.click('[data-year="2024"]')
+    assert p.input_value('#year')=='2024' and p.locator('details.season').count()==3
+    p.click('#demoBar a')
+    p.wait_for_selector('#signup[aria-pressed=true]')
+    assert not calls and 'via=sleeper-basketball' in p.url
+    assert 'ct=LockerSleeperBasketballDec26' in p.get_attribute('#planApp','href')
+    layouts('signup')
+    login()
+    p.wait_for_selector('#confirmNotice')
+    assert not p.is_visible('#dashboard') and p.input_value('#password')==''
+    assert calls==['/auth/v1/signup'],calls
+    p.click('#resend')
+    assert 'minute' in p.inner_text('#loginError') and len(calls)==1
+    p.goto(url+'?code=synthetic&via=instagram')
+    p.wait_for_selector('#confirmNotice')
+    assert p.url==url and not p.is_visible('#dashboard')
+    p.goto(url+'?callback=1#error=expired')
+    p.wait_for_selector('#loginError')
+    assert p.url==url
+    p.fill('#email','qa@example.invalid')
+    p.click('#resend')
+    p.wait_for_selector('#confirmNotice')
+    assert calls[-1]=='/auth/v1/resend'
     p.goto(url)
+    calls.clear()
     assert not calls
     print(engine,'loaded',errors)
     layouts('login')
@@ -94,6 +156,13 @@ def run(browser,engine):
     assert '21–10–1' in p.inner_text('#stats')
     assert p.evaluate('localStorage.length+sessionStorage.length')==0
     layouts('career')
+    p.click('#share summary');p.click('#copySummary')
+    assert '21–10–1' in p.inner_text('#shareText')
+    assert p.evaluate('window.copied')==[p.inner_text('#shareText')]
+    assert not any(s in p.inner_text('#shareText') for s in ['sundaymanager','Sunday North','High Court','Home Team','@'])
+    p.select_option('#year','2023')
+    assert '10–3–0' in p.inner_text('#stats') and not p.is_visible('#copySummary')
+    p.click('#reset')
     for page in ['champions','records','seasons']:
         p.click('[data-page='+page+']')
         if page=='champions':assert p.locator('.title').count()==1
@@ -139,6 +208,42 @@ def run(browser,engine):
     assert p.inner_text('#handle')=='@newmanager'
     assert 'No history here yet' in p.inner_text('#content')
     assert 'Sunday North' not in p.text_content('body') and 'sundaymanager' not in p.text_content('body')
+    p.wait_for_selector('#sleeperName')
+    layouts('connect')
+    fail.add('long')
+    p.fill('#sleeperName','@Coach');p.click('#connectSteps .primary')
+    p.wait_for_selector('#connectionMessage.alert')
+    assert not p.is_visible('#verifyName') and 'FL012' not in p.inner_text('body')
+    fail.clear()
+    p.click('#connectSteps .primary')
+    p.wait_for_selector('#verifyName')
+    p.locator('.codeRow button').first.click()
+    assert p.evaluate('window.copied.at(-1)')=='CoacA2B3C4D5'
+    assert p.is_disabled('#refresh')
+    layouts('verify')
+    for case,words in [('expired','Code expired'),('wrong','different Sleeper account'),('duplicate','Already linked'),('pending','hasn’t shown')]:
+        fail.clear();fail.add(case)
+        p.click('#verifyName')
+        p.wait_for_selector('#connectionMessage.alert')
+        assert words in p.inner_text('#connectionMessage')
+        if case=='expired':
+            assert p.is_disabled('#verifyName')
+            p.once('dialog',lambda d:d.accept())
+            p.get_by_text('Start over',exact=True).click()
+            p.fill('#sleeperName','Coach');p.click('#connectSteps .primary')
+            p.wait_for_selector('#verifyName')
+    fail.clear();p.click('#verifyName')
+    p.get_by_text('Check original username',exact=True).wait_for()
+    fail.add('restoring')
+    p.click('#verifyName');p.wait_for_selector('#connectionMessage.alert')
+    assert 'isn’t visible yet' in p.inner_text('#connectionMessage')
+    fail.clear();fail.add('linked')
+    p.click('#verifyName')
+    p.wait_for_selector('#notice .success')
+    assert 'pending' in p.inner_text('#notice') and 'CoacA2B3C4D5' not in p.text_content('body')
+    p.get_by_text('Refresh import',exact=True).click()
+    p.get_by_text('History refreshed.',exact=False).wait_for()
+    assert p.evaluate('localStorage.length+sessionStorage.length')==0
     p.reload();p.wait_for_selector('#entry')
     assert not p.is_visible('#dashboard') and p.input_value('#password')==''
     assert not errors,errors
