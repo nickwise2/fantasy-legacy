@@ -14,7 +14,8 @@
 <link rel="icon" href="/assets/mark.webp">
 <link rel="stylesheet" href="locker.css?v=career2">
 <link rel="stylesheet" href="league.css">
-<script type="module" src="locker.js?v=career2"></script>
+<link rel="stylesheet" href="sharing.css">
+<script type="module" src="locker.js?v=league3"></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -27,6 +28,7 @@
 <h1 class="visually-hidden">My FantasyLocker</h1>
 <div id="entry" class="entry">
 <section class="welcome">
+<section id="inviteWelcome" class="joinNote" hidden><h2 id="inviteTitle"></h2><p id="invitePrompt"></p><p class="fine">Sign in or start free, then verify your own Sleeper account to find your side. Only your own history opens.</p></section>
 <p class="kicker" id="authLabel">Manager sign in</p>
 <h2><span id="verb">Open</span> your <em>Locker.</em></h2>
 <p id="intro">Use your FantasyLocker email and password. Your iPhone account works here too.</p>
@@ -73,6 +75,7 @@
 <p id="restoreHelp">Already purchased? In the iPhone app, sign in to this same FantasyLocker account and use <strong>Profile → Your plan → Restore purchases</strong>. Then refresh here.</p>
 <div class="utility"><a id="planApp" href="https://apps.apple.com/app/fantasylocker/id6810377052" rel="noopener" target="_blank">Get the iPhone app</a><a href="/support/#purchases" target="_blank" rel="noopener">Purchase help</a><button type="button" id="checkPlan">Refresh plan and results</button></div>
 </section>
+<section class="joinNote" id="inviteMatch" hidden aria-label="Your invitation"><h3 id="joinTitle"></h3><p id="joinStatus" role="status"></p><div class="actionRow"><button class="jump" id="joinOpen" type="button" hidden>Open my record</button><button type="button" id="joinDismiss" class="quiet">Dismiss</button></div></section>
 <nav class="tabs" aria-label="My Locker">
 <button type="button" data-page="career">Career</button>
 <button type="button" data-page="champions">Championships</button>
@@ -84,13 +87,39 @@
 <div class="filters"><label>Sport<select id="sport" aria-label="Sport"></select></label><label>League<select id="league" aria-label="League"></select></label><label id="yearFilter">Season<select id="year" aria-label="Season"></select></label><button type="button" id="reset" class="quiet">Reset</button></div>
 <div id="notice"></div>
 <div id="stats"></div>
-<details id="share" hidden>
-<summary>Share career summary</summary>
-<p class="sub">Only this text is copied. Your username, team and league names stay private.</p>
+<div class="socialTools" id="socialTools" hidden>
+<details id="share" name="send" hidden>
+<summary>Share career card</summary>
+<div class="sheetBody cardGrid">
+<canvas id="card" role="img" aria-label="Your career card" width="1080" height="1350"></canvas>
+<div><h3>Put your record on the line.</h3>
+<p class="sub">Your current filters set the stats. Team names, league names and photos stay private. A dash means the result is unknown.</p>
+<label class="optIn"><input type="checkbox" id="withName"> Include my FantasyLocker username</label>
+<div class="actionRow"><button class="pillSave" type="button" id="saveCard" disabled>Save image</button><button type="button" id="shareCard" class="jump" hidden>Share image</button></div>
 <p id="shareText"></p>
 <button class="jump" type="button" id="copySummary">Copy summary</button>
-<span id="copyResult" role="status"></span>
+<span id="copyResult" role="status"></span></div>
+</div>
 </details>
+<details id="invites" name="send" hidden>
+<summary>Invite a rival or league</summary>
+<div class="sheetBody">
+<h3>Claim your rivalry</h3>
+<p class="sub">Choose a season you played together. Your rival will see their own record in that league after verification.</p>
+<label class="pickSeason">Shared Sleeper season<select id="inviteSeason"></select></label>
+<div class="actionRow"><button class="pillSave" type="button" id="rival">Create rivalry link</button><button type="button" class="jump" id="commissioner">Commissioner tools</button></div>
+<section class="joinNote" id="commTools" hidden>
+<h4>League roll call</h4><p>One link works for everyone in this season. Ask managers to reply with their own cards in your league chat.</p>
+<label class="pickSeason">Choose a challenge<select id="prompt"><option value="rings">Championship count</option><option value="wins">Most wins</option><option value="streak">Best win streak</option></select></label>
+<button id="leagueInvite" class="pillSave" type="button">Create league link</button>
+</section>
+<div id="invitePreview" hidden><label class="optIn" id="includeWrap"><input type="checkbox" id="includeStat"> Include my league result in this message</label><p class="kicker">Message preview</p><p id="inviteCaption" aria-live="polite"></p>
+<label class="pickSeason">Invite link<input type="text" id="inviteURL" readonly spellcheck="false" autocomplete="off"></label>
+<div class="actionRow"><button type="button" id="copyInvite" class="pillSave">Copy invite</button><button type="button" id="copyLink" class="jump">Copy link</button><button type="button" id="sendInvite" class="jump">Share…</button></div></div>
+<p class="sub">The link matches a season. It grants no spectator or Pro access. Nobody is contacted until you send it.</p>
+<p id="inviteResult" role="status"></p></div>
+</details>
+</div>
 <div id="content"></div>
 <div class="stamp"><span id="updated"></span><a href="/imports/#coverage">Missing history?</a></div>
 </section>

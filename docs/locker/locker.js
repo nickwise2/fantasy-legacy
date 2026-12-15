@@ -5,6 +5,9 @@ import {GoTrueClient} from './auth.js'
 import {book} from './records.js?v=career2'
 import {render,clearProfile} from './views.js?v=career2'
 
+import {readChallenge} from './challenge.js'
+import {sharing,welcome,followInvite,clearJoin} from './sharing.js'
+
 const origin='https://mxpsrrqazusaiqmskstm.supabase.co'
 // Client publishable key only. Row policies and career-honors use the signed-in owner.
 const apikey='sb_publishable_p0gXOi_1QCujEmFeVMoBvQ_Xpipaw3Y'
@@ -14,7 +17,15 @@ const defaults=()=>({page:'career',sport:'',league:'',year:''})
 const entry=new URL(location.href)
 const confirmedLink=entry.searchParams.has('code')||entry.hash.includes('access_token=')
 const badLink=entry.searchParams.has('error')||entry.hash.includes('error=')
-if(confirmedLink||badLink||entry.hash||entry.searchParams.has('token_hash')){
+let clearSharing
+let invitation=confirmedLink||badLink||entry.searchParams.has('token_hash')?null:readChallenge(entry.hash)
+function dismiss(){
+  if(invitation)history.replaceState(null,'',entry.pathname)
+  invitation=null
+  clearJoin()
+  welcome(null)
+}
+if(!invitation&&(confirmedLink||badLink||entry.hash||entry.searchParams.has('token_hash'))){
   // Confirmation never starts a session from the URL. Discard response data immediately.
   history.replaceState(null,'',entry.pathname)
   entry.search='';entry.hash=''
@@ -48,7 +59,7 @@ function inform(text){
 function confirmEmail(){
   resendAfter=Date.now()+60000
   mode(false)
-  inform('Check your inbox for the FantasyLocker confirmation email. Open the newest link, then return here and sign in. If you already have an account, sign in with your existing password.')
+  inform(invitation?'Check your inbox. Confirm your email, then sign in on this tab or reopen the invitation link.':'Check your inbox for the FantasyLocker confirmation email. Open the newest link, then return here and sign in. If you already have an account, sign in with your existing password.')
   $('resend').hidden=false
 }
 $('signup').onclick=()=>mode(true)
@@ -92,6 +103,9 @@ function cancelLookup(){
   lookup=null
 }
 function dispose(){
+  clearSharing?.()
+  clearSharing=null
+  clearJoin()
   cancelLookup()
   request?.abort()
   request=null
@@ -108,6 +122,7 @@ function dispose(){
   clearProfile()
 }
 function leave(message='',revoke=true){
+  if(managerID)dismiss()
   const previous=client
   client=null
   managerID=null
@@ -237,6 +252,18 @@ async function load(notice){
     if(profiles.length!==1||profiles[0].id!==owner||!profiles[0].username)throw Error('No profile')
     const profile=profiles[0]
     const loaded={data:book(honors,extra||[]),profile,paError:!extra,photo:null}
+    loaded.checkInvite=async(row,kind)=>{
+      const {data:{session}}=await auth.getSession()
+      if(!current()||session?.user?.id!==owner)throw Error('Inactive')
+      const res=await read('/functions/v1/locker-league',{
+        method:'POST',headers:{apikey,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
+        body:JSON.stringify({action:'invitation',kind,record_id:row.id}),
+        signal:AbortSignal.any([control.signal,AbortSignal.timeout(20000)])
+      })
+      const status=await res.json()
+      if(!current()||status.eligible!==true)throw Error('Unable to confirm team')
+      return status
+    }
     model=loaded
     if(!loaded.data.seasons.length)view=defaults()
     screen('dashboard')
@@ -269,6 +296,13 @@ async function load(notice){
         return data
       }
     })
+    if(invitation)followInvite(invitation,loaded,()=>current()&&!!invitation,row=>{
+      view={...defaults(),league:row.league_key}
+      dismiss()
+      paint()
+      if(!$('share').hidden)$('share').open=true
+      $('stats').scrollIntoView({block:'start'})
+    },dismiss)
     $('handle').focus({preventScroll:true})
     read('/functions/v1/locker-league',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{"action":"membership"}',
       signal:AbortSignal.any([control.signal,AbortSignal.timeout(30000)])})
@@ -297,6 +331,7 @@ async function load(notice){
   }finally{clearTimeout(timeout)}
 }
 function paint(){
+  clearSharing?.()
   cancelLookup()
   const snapshot=model, auth=client, owner=managerID
   const active=()=>snapshot===model && client===auth && owner===managerID
@@ -333,6 +368,7 @@ function paint(){
       if(latest())lookup=null
     }
   })
+  clearSharing=sharing(model,view)
 }
 function change(evt){
   if(!model)return
@@ -376,6 +412,7 @@ $('login').addEventListener('submit',login)
 window.addEventListener('pagehide',()=>leave('',false))
 if(window.top===window.self && (location.origin==='https://fantasylockerapp.com'||['127.0.0.1','localhost'].includes(location.hostname))){
   busy(false)
+  welcome(invitation)
   mode(entry.searchParams.get('start')==='1')
   if(badLink){
     loginError('This link may have expired. Try signing in, or enter your email and request a new confirmation.')
