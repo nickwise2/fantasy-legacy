@@ -37,7 +37,7 @@ function mode(create){
   creating=create
   $('verb').textContent=create?'Start':'Open'
   $('authLabel').textContent=create?'Free manager profile':'Manager sign in'
-  $('intro').textContent=create?'Create a FantasyLocker account, confirm your email, then connect Sleeper. No download needed.':'Use your FantasyLocker email and password. Your iPhone account works here too.'
+  $('intro').textContent=create?'Confirm your email, then connect Sleeper. No download needed.':'Use the same account here and in the iPhone app.'
   $('signup').setAttribute('aria-pressed',String(create))
   $('signin').setAttribute('aria-pressed',String(!create))
   $('password').autocomplete=create?'new-password':'current-password'
@@ -59,7 +59,7 @@ function inform(text){
 function confirmEmail(){
   resendAfter=Date.now()+60000
   mode(false)
-  inform(invitation?'Check your inbox. Confirm your email, then sign in on this tab or reopen the invitation link.':'Check your inbox for the FantasyLocker confirmation email. Open the newest link, then return here and sign in. If you already have an account, sign in with your existing password.')
+  inform(invitation?'Check your inbox. Confirm your email, then sign in on this tab or reopen the invitation link.':'Check your inbox. Open the latest confirmation email, then sign in here. Already have an account? Use your existing password.')
   $('resend').hidden=false
 }
 $('signup').onclick=()=>mode(true)
@@ -417,7 +417,7 @@ if(window.top===window.self && (location.origin==='https://fantasylockerapp.com'
   if(badLink){
     loginError('This link may have expired. Try signing in, or enter your email and request a new confirmation.')
     $('resend').hidden=false
-  }else if(confirmedLink)inform('Email link opened. Sign in with your FantasyLocker password to continue.')
+  }else if(confirmedLink)inform('Email link opened. Sign in to continue.')
   if(entry.searchParams.get('sample')==='1'){
     model={sample:true,data:sampleBook(),profile:{username:'FourthAndGold',display_name:'Sample manager'}}
     view={...defaults(),sport:entry.searchParams.get('sport')||''}

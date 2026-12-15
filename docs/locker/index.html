@@ -12,10 +12,10 @@
 <link rel="canonical" href="https://fantasylockerapp.com/locker/">
 <meta property="og:title" content="My Locker | FantasyLocker">
 <link rel="icon" href="/assets/mark.webp">
-<link rel="stylesheet" href="locker.css?v=career2">
+<link rel="stylesheet" href="locker.css?v=mobile1">
 <link rel="stylesheet" href="league.css">
 <link rel="stylesheet" href="sharing.css">
-<script type="module" src="locker.js?v=league3"></script>
+<script type="module" src="locker.js?v=mobile1"></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -31,7 +31,7 @@
 <section id="inviteWelcome" class="joinNote" hidden><h2 id="inviteTitle"></h2><p id="invitePrompt"></p><p class="fine">Sign in or start free, then verify your own Sleeper account to find your side. Only your own history opens.</p></section>
 <p class="kicker" id="authLabel">Manager sign in</p>
 <h2><span id="verb">Open</span> your <em>Locker.</em></h2>
-<p id="intro">Use your FantasyLocker email and password. Your iPhone account works here too.</p>
+<p id="intro">Use the same account here and in the iPhone app.</p>
 <div class="accountMode" role="group" aria-label="Account access">
 <button id="signin" type="button" aria-pressed="true" disabled>Sign in</button>
 <button id="signup" type="button" aria-pressed="false" disabled>Create free account</button>
@@ -39,7 +39,7 @@
 <p id="confirmNotice" class="success" role="status" hidden></p>
 <noscript><p>Enable JavaScript to sign in.</p></noscript>
 <form id="login" method="post" action="/locker/">
-<label for="email">FantasyLocker email</label>
+<label for="email">Email address</label>
 <input type="email" id="email" autocomplete="username" placeholder="you@example.com" required maxlength="254" autocapitalize="none" spellcheck="false">
 <label for="password">Password</label>
 <div class="pass"><input type="password" id="password" maxlength="1024" required autocomplete="current-password"><button type="button" id="reveal" aria-pressed="false">Show</button></div>
@@ -48,7 +48,7 @@
 <button class="primary" id="submit" disabled>Sign in <span aria-hidden="true">→</span></button>
 </form>
 <button type="button" id="resend" class="jump" hidden>Resend confirmation email</button>
-<a class="sampleLink" href="/locker/?sample=1">Explore a sample Locker without signing up →</a>
+<a class="sampleLink" href="/locker/?sample=1">Explore a sample Locker →</a>
 <p class="fine">Your session stays in this page. Reloading or closing it signs you out here. <a href="/support/#sign-in">Need help?</a></p>
 </section>
 <div class="case">
@@ -61,7 +61,7 @@
 <div id="wait" hidden><div class="loading" aria-hidden="true"></div><p>Opening your Locker…</p></div>
 <div id="failure" hidden><p role="alert" id="errorText"></p><button type="button" id="retry" class="primary">Try again</button></div>
 <section id="dashboard" hidden>
-<div id="demoBar" hidden><div><strong>Sample Locker</strong><p>Illustrative seasons. Connect your own account for live league tools.</p></div><a href="/locker/?start=1">Start free →</a></div>
+<div id="demoBar" hidden><div><strong>Sample Locker</strong><p>Illustrative records</p></div><a href="/locker/?start=1">Start free →</a></div>
 <div class="identity"><div id="avatar" aria-hidden="true"></div><div><p class="kicker">Career profile</p><h2 id="handle" tabindex="-1"></h2><p id="detail"></p><button type="button" id="plan" aria-controls="planInfo" aria-expanded="false">Checking plan…</button></div>
 <button type="button" id="connections" aria-expanded="false" aria-controls="connectPanel">Connect Sleeper</button></div>
 <section id="connectPanel" hidden aria-label="Sleeper connection">

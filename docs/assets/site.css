@@ -245,3 +245,15 @@ form :is(input:not([type=checkbox]),select,textarea){width:100%;min-height:48px;
  .splits{margin:16px 0 6px}
  #cups{min-height:125px}
 }
+
+@media(max-width:690px){
+ .bar .row{min-height:60px;padding-block:7px}
+ .career .lead{padding-top:22px}
+ .career .lead>p:not([class]){margin:14px 0 16px;line-height:1.45}
+ .career .field{padding-top:12px}
+}
+@media(max-width:460px){
+ .career .lead .actions{justify-content:center;gap:4px}
+ .career .lead .cta{width:100%;justify-content:center}
+ .career .lead .note{text-align:center;margin-top:0}
+}
