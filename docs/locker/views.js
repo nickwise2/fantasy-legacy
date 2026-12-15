@@ -1,4 +1,4 @@
-import {scope,sportName,source,pct,mark,num,ordinal,personalRecords,seasonRecords} from './records.js?v=league1'
+import {scope,sportName,source,pct,mark,num,ordinal,personalRecords,seasonRecords} from './records.js?v=career2'
 
 import {node,box,p,sub,cup,link,section,stat,pick} from './components.js'
 import {playoffHistory,openRace} from './playoffs.js'
@@ -65,7 +65,7 @@ function titleCards(rows,limit){
   }
   return grid
 }
-function showCareer(v){
+function showCareer(v,sample){
   const grid=box('careerGrid')
   const titles=section('Championships',null,link('Trophy case','champions'))
   const best=section('Personal bests',null,link('All records','records'))
@@ -78,6 +78,7 @@ function showCareer(v){
   grid.append(titles,best)
   const recent=section('Recent seasons',null,link('All seasons','seasons'))
   recent.append(...v.rows.slice(0,4).map(seasonCard))
+  if(sample)return [grid,recent]
   const lineup=section('Playoffs',null,link('Open playoffs','playoffs'))
   lineup.append(sub('Playoff odds, weekly scenarios and Schedule swap for verified Sleeper football leagues.'))
   const tools=section('League Intel',null,link('Explore tools','intel'))
@@ -105,9 +106,26 @@ function showRecords(v){
   return [best,groups,playoffHistory(v)]
 }
 function showSeasons(v){
+  const years=[...new Set(v.rows.map(r=>r.year))]
+  const overview=section('Year by year','Across your selected leagues. Choose a year to see its teams and results.')
+  const series=box('series')
+  for(const year of years){
+    const seasons=v.rows.filter(r=>r.year===year)
+    const played=v.played.filter(r=>r.year===year)
+    const total=k=>played.reduce((n,s)=>n+s[k],0)
+    const rate=played.length?pct((total('wins')+total('ties')/2)/(total('wins')+total('losses')+total('ties'))):'—'
+    const titles=v.titles.filter(r=>r.year===year).length
+    const known=v.finals.filter(r=>r.year===year).length
+    const row=node('button','yearLine',node('b','',year),node('span','',played.length?['wins','losses','ties'].map(total).join('–'):'—'),
+      node('span','',rate),node('span','',known?pick(titles,'title'):'—'),sub(pick(seasons.length,'team')+' →'))
+    row.type='button'
+    row.dataset.year=year
+    series.append(row)
+  }
+  overview.append(series)
   const list=section('Seasons','Select any league season for its standings and scoring breakdown. A dash means the result is unavailable.')
   list.append(...v.rows.map(seasonCard))
-  return [list]
+  return years.length>1?[overview,list]:[list]
 }
 const pages={career:showCareer,champions:showChampions,records:showRecords,seasons:showSeasons}
 function choices(el,all,options,selected){
@@ -115,7 +133,7 @@ function choices(el,all,options,selected){
   el.value=options.some(([id])=>id===selected)?selected:''
   el.disabled=!options.length
 }
-export function render({data,profile,photo,paError},state,read){
+export function render({data,profile,photo,paError,sample},state,read){
   const {page}=state
   $('handle').textContent='@'+profile.username
   $('detail').textContent=[profile.display_name, data.summary.history_start?'History since '+data.summary.history_start:'',
@@ -137,18 +155,33 @@ export function render({data,profile,photo,paError},state,read){
   })
   choices($('league'),'All leagues',leagueOptions,state.league)
   state.league=$('league').value
-  $('reset').disabled=!state.sport&&!state.league
+  const career=!['playoffs','intel'].includes(page)
+  const years=[...new Set(data.seasons.filter(s=>(!state.sport||sportName(s.sport)===state.sport)&&(!state.league||state.league===s.league_key)).map(s=>String(s.year)))]
+  choices($('year'),'All seasons',years.map(y=>[y,y]),state.year)
+  state.year=$('year').value
+  $('yearFilter').hidden=!career
+  $('reset').disabled=!state.sport&&!state.league&&(!career||!state.year)
   document.querySelectorAll('[data-page]').forEach(b=>{
     if(b.dataset.page===page)b.setAttribute('aria-current','page')
     else b.removeAttribute('aria-current')
   })
-  const v=scope(data,state.sport,state.league),t=v.totals
-  $('stats').hidden=['playoffs','intel'].includes(page)
+  const v=scope(data,state.sport,state.league,career?state.year:''),t=v.totals
+  $('stats').hidden=!career||!v.rows.length
   $('stats').replaceChildren(
-    stat('Career record',mark(t),'Wins · Losses · Ties','accent'),
+    stat(state.year?'Season record':'Career record',mark(t),'Wins · Losses · Ties','accent'),
     stat('Win rate',pct(t.win_rate),pick(t.games,'game')),
     stat('Championships',v.finals.length?num(t.championships):'—',pick(v.finals.length,'known finish','known finishes'),'gold'),
     stat('League seasons',num(t.season_count),pick(t.league_count,'league')+' · '+pick(t.year_count,'year')))
+  const share=$('share')
+  share.open=false
+  share.hidden=!!sample||!career||!v.rows.length||(!v.played.length&&!v.finals.length)
+  $('copyResult').textContent=''
+  const sports=[...new Set(v.rows.map(s=>sportName(s.sport)))]
+  const summary=[state.year||'Career',sports.length===1?sports[0]:'All sports',pick(t.league_count,'league'),pick(v.rows.length,'league season')]
+  if(v.played.length)summary.push(mark(t)+' W–L–T ('+pct(t.win_rate)+')')
+  if(v.played.length&&v.played.length<v.rows.length)summary.push(pick(v.played.length,'season')+' with records')
+  if(v.finals.length)summary.push(pick(t.championships,'championship')+' in '+pick(v.finals.length,'recorded finish','recorded finishes'))
+  $('shareText').textContent=share.hidden?'':summary.join(' · ')+' — FantasyLocker · https://fantasylockerapp.com/?via=league'
   const notices=[]
   if(paError)notices.push('Points against couldn’t load. Refresh to try again.')
   if(data.coverage?.withheld)notices.push('Some imported results are excluded until their details can be confirmed.')
@@ -163,13 +196,13 @@ export function render({data,profile,photo,paError},state,read){
     const race=section('Playoff race')
     $('content').replaceChildren(race,playoffHistory(v))
     openRace(race,v,state,read)
-  }else $('content').replaceChildren(...(v.rows.length?pages[page](v):[
-    box('empty',node('h3','','No history here yet'),sub(state.sport||state.league?'Reset your filters to see your other leagues.':'Connect a supported account in the iPhone app, then refresh here.'))]))
+  }else $('content').replaceChildren(...(v.rows.length?pages[page](v,sample):[
+    box('empty',node('h3','','No history here yet'),sub(state.sport||state.league?'Reset your filters to see your other leagues.':'Select Connect Sleeper to verify your account. If your import is underway, use Refresh to check for new results.'))]))
   const date=new Date(data.calculated)
-  $('updated').textContent=Number.isFinite(date.valueOf())?'Checked '+date.toLocaleString():''
+  $('updated').textContent=sample?'Sample records':Number.isFinite(date.valueOf())?'Checked '+date.toLocaleString():''
   $('status').textContent=document.querySelector('[aria-current=page]').textContent+' · '+pick(v.rows.length,'league season')
 }
 function uniqueSources(rows){return [...new Set(rows.map(r=>source(r.provider)))].sort().join(', ')}
 export function clearProfile(){
-  for(const id of ['content','stats','notice','updated','detail','avatar','handle','league','sport','status'])$(id).replaceChildren()
+  for(const id of ['content','stats','notice','updated','detail','avatar','handle','league','sport','year','shareText','copyResult','status'])$(id).replaceChildren()
 }

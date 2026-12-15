@@ -40,8 +40,8 @@ export function book(payload, extras=[]) {
     brackets:count(payload.playoff_covered)?payload.playoff_covered:0,
     facts:room.personal_bests??[]}
 }
-export function scope(data,sport='',league='') {
-  const rows=data.seasons.filter(s=>(!sport||sportName(s.sport)===sport)&&(!league||league===s.league_key))
+export function scope(data,sport='',league='',year='') {
+  const rows=data.seasons.filter(s=>(!sport||sportName(s.sport)===sport)&&(!league||league===s.league_key)&&(!year||String(s.year)===year))
   const completed=rows.filter(s=>s.complete===true)
   const finals=completed.filter(s=>count(s.finish)&&s.finish>0)
   const titles=finals.filter(s=>s.finish===1)
@@ -51,7 +51,7 @@ export function scope(data,sport='',league='') {
   const played=rows.filter(s=>hasRecord(s)&&s.wins+s.losses+s.ties>0)
   const sum=k=>played.reduce((a,r)=>a+r[k],0)
   const games=sum('wins')+sum('losses')+sum('ties')
-  const totals=!sport&&!league?data.summary:{
+  const totals=!sport&&!league&&!year&&data.summary?data.summary:{
     wins:games?sum('wins'):null,losses:games?sum('losses'):null,ties:games?sum('ties'):null,
     win_rate:games?(sum('wins')+sum('ties')/2)/games:null,games,
     championships:titles.length,league_count:unique(rows.map(s=>s.league_key)).length,

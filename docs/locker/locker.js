@@ -1,13 +1,87 @@
+import {connections} from './connect.js'
+import {routeCampaigns} from '../assets/channels.js'
+import {sampleBook} from './sample.js'
 import {GoTrueClient} from './auth.js'
-import {book} from './records.js?v=league1'
-import {render,clearProfile} from './views.js?v=league1'
+import {book} from './records.js?v=career2'
+import {render,clearProfile} from './views.js?v=career2'
+
+import {readChallenge} from './challenge.js'
+import {sharing,welcome,followInvite,clearJoin} from './sharing.js'
 
 const origin='https://mxpsrrqazusaiqmskstm.supabase.co'
 // Client publishable key only. Row policies and career-honors use the signed-in owner.
 const apikey='sb_publishable_p0gXOi_1QCujEmFeVMoBvQ_Xpipaw3Y'
 const $=id=>document.getElementById(id)
 let client, managerID, model, request, view, lookup
-const defaults=()=>({page:'career',sport:'',league:''})
+const defaults=()=>({page:'career',sport:'',league:'',year:''})
+const entry=new URL(location.href)
+const confirmedLink=entry.searchParams.has('code')||entry.hash.includes('access_token=')
+const badLink=entry.searchParams.has('error')||entry.hash.includes('error=')
+let clearSharing
+let invitation=confirmedLink||badLink||entry.searchParams.has('token_hash')?null:readChallenge(entry.hash)
+function dismiss(){
+  if(invitation)history.replaceState(null,'',entry.pathname)
+  invitation=null
+  clearJoin()
+  welcome(null)
+}
+if(!invitation&&(confirmedLink||badLink||entry.hash||entry.searchParams.has('token_hash'))){
+  // Confirmation never starts a session from the URL. Discard response data immediately.
+  history.replaceState(null,'',entry.pathname)
+  entry.search='';entry.hash=''
+}
+routeCampaigns(entry,document.querySelectorAll('a[href]'))
+let creating=false,resendAfter=0
+const redirect='https://fantasylockerapp.com/locker/'
+function mode(create){
+  creating=create
+  $('verb').textContent=create?'Start':'Open'
+  $('authLabel').textContent=create?'Free manager profile':'Manager sign in'
+  $('intro').textContent=create?'Create a FantasyLocker account, confirm your email, then connect Sleeper. No download needed.':'Use your FantasyLocker email and password. Your iPhone account works here too.'
+  $('signup').setAttribute('aria-pressed',String(create))
+  $('signin').setAttribute('aria-pressed',String(!create))
+  $('password').autocomplete=create?'new-password':'current-password'
+  $('password').minLength=create?8:1
+  $('password').value=''
+  hidePassword()
+  $('submit').firstChild.textContent=create?'Create free account ':'Sign in '
+  $('consent').hidden=!create
+  $('confirmNotice').hidden=$('resend').hidden=true
+  loginError('')
+}
+function busy(value){
+  for(const id of ['signup','signin','resend','submit','email','password','reveal'])$(id).disabled=value
+}
+function inform(text){
+  $('confirmNotice').textContent=text
+  $('confirmNotice').hidden=false
+}
+function confirmEmail(){
+  resendAfter=Date.now()+60000
+  mode(false)
+  inform(invitation?'Check your inbox. Confirm your email, then sign in on this tab or reopen the invitation link.':'Check your inbox for the FantasyLocker confirmation email. Open the newest link, then return here and sign in. If you already have an account, sign in with your existing password.')
+  $('resend').hidden=false
+}
+$('signup').onclick=()=>mode(true)
+$('signin').onclick=()=>mode(false)
+$('resend').onclick=async()=>{
+  if(!$('email').reportValidity()||client)return
+  if(Date.now()<resendAfter)return loginError('Wait a minute before requesting another email.')
+  let auth
+  try{
+    busy(true)
+    loginError('')
+    auth=client=makeClient()
+    const {error}=await auth.resend({type:'signup',email:$('email').value.trim(),options:{emailRedirectTo:redirect}})
+    if(auth!==client)return
+    if(error)throw error
+    confirmEmail()
+  }catch(e){
+    if(auth===client)loginError(e?.status===429?signInProblem(e):'We couldn’t resend the email. Please try again later.')
+  }finally{
+    if(client===auth){client=null;busy(false);auth?.stopAutoRefresh().catch(()=>{})}
+  }
+}
 function screen(id) {
   for(const key of ['entry','dashboard','failure','wait'])$(key).hidden=key!==id
   $('tools').hidden=id==='entry'
@@ -29,9 +103,13 @@ function cancelLookup(){
   lookup=null
 }
 function dispose(){
+  clearSharing?.()
+  clearSharing=null
+  clearJoin()
   cancelLookup()
   request?.abort()
   request=null
+  model?.closeConnection?.()
   if(model?.photo)URL.revokeObjectURL(model.photo)
   model=null
   $('planInfo').hidden=true
@@ -44,6 +122,7 @@ function dispose(){
   clearProfile()
 }
 function leave(message='',revoke=true){
+  if(managerID)dismiss()
   const previous=client
   client=null
   managerID=null
@@ -52,9 +131,9 @@ function leave(message='',revoke=true){
   $('login').reset()
   hidePassword()
   screen('entry')
+  busy(false)
+  mode(false)
   loginError(message)
-  $('submit').disabled=false
-  $('submit').firstChild.textContent='Sign in '
   if(previous){
     previous.stopAutoRefresh().catch(()=>{})
     if(revoke)previous.signOut({scope:'local'}).catch(()=>{})
@@ -63,7 +142,7 @@ function leave(message='',revoke=true){
 function makeClient(){
   return new GoTrueClient({
     url:origin+'/auth/v1',headers:{apikey},persistSession:false,
-    detectSessionInUrl:false,autoRefreshToken:true,
+    flowType:'pkce',detectSessionInUrl:false,autoRefreshToken:true,
     fetch:(url,init={})=>fetch(url,{...init,cache:'no-store',credentials:'omit',
       redirect:'error',signal:init.signal||AbortSignal.timeout(20000)})
   })
@@ -79,17 +158,30 @@ async function login(event){
   if($('submit').disabled||client)return
   loginError('')
   hidePassword()
-  $('submit').disabled=true
-  $('submit').firstChild.textContent='Signing in… '
+  busy(true)
+  $('confirmNotice').hidden=true
+  $('submit').firstChild.textContent=creating?'Creating account… ':'Signing in… '
   let auth
   try{
     auth=client=makeClient()
-    const {data,error}=await auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value})
+    const credentials={email:$('email').value.trim(),password:$('password').value}
+    const {data,error}=creating
+      ?await auth.signUp({...credentials,options:{emailRedirectTo:redirect}})
+      :await auth.signInWithPassword(credentials)
     if(client!==auth)return
-    if(error||!data.session?.user?.id)throw error
+    if(error)throw error
+    if(creating&&!data?.session){
+      client=null
+      auth.stopAutoRefresh().catch(()=>{})
+      busy(false)
+      confirmEmail()
+      return
+    }
+    if(!data?.session?.user?.id)throw Error('Session missing')
     managerID=data.session.user.id
     $('login').reset()
     view=defaults()
+    if(entry.searchParams.get('tool')==='playoffs'){view.page='playoffs';view.race={mode:'swap',league:false}}
     auth.onAuthStateChange(event=>{
       if(event==='SIGNED_OUT'&&client===auth)queueMicrotask(()=>{
         if(client===auth)leave('Your session ended. Please sign in again.',false)
@@ -99,7 +191,11 @@ async function login(event){
   }catch(e){
     if(client!==auth)return
     const email=$('email').value
-    leave(signInProblem(e),false)
+    const signup=creating
+    leave('',false)
+    mode(signup)
+    loginError(!signup||e?.status===429?signInProblem(e):e?.code==='weak_password'?'Choose a stronger password of at least 8 characters.':'We couldn’t create your Locker. Check the email and password or sign in if you already have an account.')
+    if(e?.code==='email_not_confirmed')$('resend').hidden=false
     $('email').value=email
     $('password').focus()
   }
@@ -125,7 +221,7 @@ function showPlan(response){
   $('restoreHelp').hidden=paid
   $('planApp').hidden=!free
 }
-async function load(){
+async function load(notice){
   if(!client||!managerID)return
   const auth=client, owner=managerID
   dispose()
@@ -156,9 +252,57 @@ async function load(){
     if(profiles.length!==1||profiles[0].id!==owner||!profiles[0].username)throw Error('No profile')
     const profile=profiles[0]
     const loaded={data:book(honors,extra||[]),profile,paError:!extra,photo:null}
+    loaded.checkInvite=async(row,kind)=>{
+      const {data:{session}}=await auth.getSession()
+      if(!current()||session?.user?.id!==owner)throw Error('Inactive')
+      const res=await read('/functions/v1/locker-league',{
+        method:'POST',headers:{apikey,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
+        body:JSON.stringify({action:'invitation',kind,record_id:row.id}),
+        signal:AbortSignal.any([control.signal,AbortSignal.timeout(20000)])
+      })
+      const status=await res.json()
+      if(!current()||status.eligible!==true)throw Error('Unable to confirm team')
+      return status
+    }
     model=loaded
+    if(!loaded.data.seasons.length)view=defaults()
     screen('dashboard')
     paint()
+    if(typeof notice==='string'){
+      const note=document.createElement('p')
+      note.className='success';note.setAttribute('role','status');note.textContent=notice
+      $('notice').prepend(note)
+    }
+    loaded.closeConnection=connections({
+      empty:!loaded.data.seasons.length,
+      refresh:message=>{if(current()){view=defaults();load(message)}},
+      async read(body,signal){
+        const {data:{session}}=await auth.getSession()
+        if(!current()||session?.user?.id!==owner){
+          if(current())leave('Please sign in again.',false)
+          throw Error('Inactive')
+        }
+        const path=body?'/functions/v1/import-sleeper-v2':'/rest/v1/platform_accounts?'+new URLSearchParams({
+          select:'id,external_username,ownership_status',profile_id:'eq.'+owner,provider:'eq.sleeper',
+          ownership_status:'eq.verified',disconnected_at:'is.null'})
+        const response=await fetch(origin+path,{
+          cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.any([signal,AbortSignal.timeout(60000)]),
+          headers:{apikey,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
+          ...(body?{method:'POST',body:JSON.stringify(body)}:{})
+        })
+        if(response.status===401&&current())leave('Please sign in again.',false)
+        const data=await response.json()
+        if(!response.ok)throw Object.assign(Error('Connection failed'),{status:response.status,data})
+        return data
+      }
+    })
+    if(invitation)followInvite(invitation,loaded,()=>current()&&!!invitation,row=>{
+      view={...defaults(),league:row.league_key}
+      dismiss()
+      paint()
+      if(!$('share').hidden)$('share').open=true
+      $('stats').scrollIntoView({block:'start'})
+    },dismiss)
     $('handle').focus({preventScroll:true})
     read('/functions/v1/locker-league',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{"action":"membership"}',
       signal:AbortSignal.any([control.signal,AbortSignal.timeout(30000)])})
@@ -187,11 +331,12 @@ async function load(){
   }finally{clearTimeout(timeout)}
 }
 function paint(){
+  clearSharing?.()
   cancelLookup()
   const snapshot=model, auth=client, owner=managerID
   const active=()=>snapshot===model && client===auth && owner===managerID
   render(model,view,async (body,endpoint="playoff-race")=>{
-    if(!active())return
+    if(!active()||snapshot.sample)return
     cancelLookup()
     const control=lookup=new AbortController()
     const timeout=setTimeout(()=>control.abort(),45000)
@@ -223,15 +368,22 @@ function paint(){
       if(latest())lookup=null
     }
   })
+  clearSharing=sharing(model,view)
 }
 function change(evt){
   if(!model)return
   if(evt.target===$('reset'))view={...defaults(),page:view.page}
-  else if(evt.target===$('sport')){view.sport=$('sport').value;view.league=''}
-  else if(evt.target===$('league'))view.league=$('league').value
+  else if(evt.target===$('sport')){view.sport=$('sport').value;view.league='';view.year=''}
+  else if(evt.target===$('league')){view.league=$('league').value;view.year=''}
+  else if(evt.target===$('year'))view.year=$('year').value
+  else if(evt.target.closest('button[data-year]')){
+    view.year=evt.target.closest('button[data-year]').dataset.year
+    $('year').focus()
+  }
   else{
     const b=evt.target.closest('button[data-page],button[data-go]')
     if(!b)return
+    if(model.sample&&['playoffs','intel'].includes(b.dataset.page||b.dataset.go))return
     view.page=b.dataset.page||b.dataset.go
     if(b.dataset.go){
       const target=document.querySelector('[data-page="'+view.page+'"]')
@@ -239,12 +391,16 @@ function change(evt){
       target.scrollIntoView({block:'start'})
     }
   }
-  if(evt.target===$('sport')||evt.target===$('league'))delete view.race
+  if(['sport','league','year'].includes(evt.target.id)||evt.target.closest('button[data-year]')){delete view.race;delete view.intel}
   paint()
 }
-$('out').onclick=()=>{leave();$('email').focus()}
+$('out').onclick=()=>{
+  if(model?.closeConnection?.hasProof()&&!confirm('Restore your original Sleeper username before signing out. Sign out now?'))return
+  leave()
+  $('email').focus()
+}
 $('refresh').onclick=$('retry').onclick=load
-$('sport').onchange=$('league').onchange=change
+$('year').onchange=$('sport').onchange=$('league').onchange=change
 $('dashboard').onclick=e=>{
   if(e.target.closest('button'))change(e)
 }
@@ -255,5 +411,38 @@ $('reveal').onclick=()=>{
 $('login').addEventListener('submit',login)
 window.addEventListener('pagehide',()=>leave('',false))
 if(window.top===window.self && (location.origin==='https://fantasylockerapp.com'||['127.0.0.1','localhost'].includes(location.hostname))){
-  $('submit').disabled=false
+  busy(false)
+  welcome(invitation)
+  mode(entry.searchParams.get('start')==='1')
+  if(badLink){
+    loginError('This link may have expired. Try signing in, or enter your email and request a new confirmation.')
+    $('resend').hidden=false
+  }else if(confirmedLink)inform('Email link opened. Sign in with your FantasyLocker password to continue.')
+  if(entry.searchParams.get('sample')==='1'){
+    model={sample:true,data:sampleBook(),profile:{username:'FourthAndGold',display_name:'Sample manager'}}
+    view={...defaults(),sport:entry.searchParams.get('sport')||''}
+    screen('dashboard')
+    for(const key of ['connections','plan','refresh'])$(key).hidden=true
+    for(const page of ['playoffs','intel'])document.querySelector('[data-page="'+page+'"]').hidden=true
+    $('out').textContent='Sign in'
+    $('out').onclick=()=>{
+      const signIn=new URL($('demoBar').querySelector('a').href)
+      signIn.searchParams.delete('start')
+      location.assign(signIn.href)
+    }
+    $('demoBar').hidden=false
+    paint()
+  }
 }else loginError('Open FantasyLocker directly in a secure browser window to sign in.')
+
+$('copySummary').onclick=async()=>{
+  const current=model,text=$('shareText').textContent
+  if(!current||current.sample||!text)return
+  const valid=()=>model===current&&$('shareText').textContent===text
+  try{
+    await navigator.clipboard.writeText(text)
+    if(valid())$('copyResult').textContent='Copied ✓'
+  }catch{
+    if(valid())$('copyResult').textContent='Select the text above to copy it.'
+  }
+}

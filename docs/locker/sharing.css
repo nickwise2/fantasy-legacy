@@ -1,0 +1,26 @@
+.socialTools{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0 22px}
+.socialTools details,.socialTools #share{margin:0;max-width:none;flex:1 1 250px;min-width:0;align-self:flex-start;font-size:15px;padding:0;border:1px solid var(--rule);background:linear-gradient(125deg,#11304a,#0b1b2d);border-radius:15px;color:var(--ink)}
+.socialTools details[open]{flex-basis:100%}
+.socialTools details summary,.socialTools #share summary{list-style:none;min-height:52px;display:flex;position:relative;align-items:center;padding:14px 45px 14px 19px;font-weight:800;color:var(--sky);font-size:16px;letter-spacing:-.02em}
+.socialTools details summary:after{right:22px;top:20px}
+.socialTools details[open] summary:after{transform:rotate(225deg)}
+.sheetBody{border-top:1px solid var(--rule);padding:20px;min-width:0}
+.sheetBody h3,.joinNote h3,.joinNote h4{margin:0 0 6px;color:var(--ink);font-size:21px;letter-spacing:-.04em}
+.sheetBody p{margin:8px 0;max-width:68ch}
+.sheetBody .optIn,.sheetBody .pickSeason{display:flex;gap:11px;align-items:center;margin:12px 0;font-size:15px;color:var(--ink)}
+.sheetBody .pickSeason{align-items:stretch;flex-direction:column;gap:4px;max-width:42rem}
+.sheetBody .pickSeason :is(select,input){min-width:0;width:100%;font-size:16px;margin:0}
+.sheetBody input[type=checkbox]{min-height:22px;flex:none;width:22px;height:22px;accent-color:var(--sky)}
+.cardGrid{display:grid;grid-template-columns:minmax(200px,310px) minmax(0,1fr);gap:26px;align-items:center}
+#card{max-width:100%;width:100%;height:auto;border:1px solid #396784;border-radius:14px;box-shadow:0 9px 20px #030c1a60}
+.actionRow{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}
+.pillSave{background:var(--sky);color:var(--bg);font-size:16px;padding:10px 20px;border-radius:30px;max-width:100%}
+.joinNote,#invitePreview{padding:16px 18px;margin:15px 0;background:#061629;border:1px solid #397997;border-radius:14px}
+#entry .joinNote h2{font-size:clamp(24px,4vw,30px);color:var(--gold);margin:0 0 9px;letter-spacing:-.03em}
+.joinNote p{font-size:15px;margin:4px 0;color:var(--ink)}
+#inviteResult,#copyResult{font-weight:700;color:var(--sky)}
+#inviteCaption{user-select:text;white-space:pre-line}
+@media(max-width:680px){.cardGrid{grid-template-columns:minmax(0,1fr);gap:18px}#card{width:min(310px,100%);justify-self:center}.sheetBody{padding:14px}.joinNote,#invitePreview{padding:13px}.actionRow{gap:6px 14px}}
+.sheetBody .pickSeason:has(select){position:relative}
+.sheetBody .pickSeason:has(select):after{content:'';position:absolute;bottom:20px;right:16px;width:7px;height:7px;transform:rotate(45deg);border-right:2px solid var(--sky);border-bottom:2px solid var(--sky);pointer-events:none}
+#invitePreview .optIn{margin-top:0}
