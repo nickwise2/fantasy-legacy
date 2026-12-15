@@ -6,9 +6,20 @@ function setMenu(open) {
   menu.hidden = !mobile.matches;
   links.hidden = mobile.matches && !open;
   menu.setAttribute('aria-expanded', String(open));
+  menu.setAttribute('aria-label',open?'Close menu':'Menu');
+  menu.querySelector('span').textContent=open?'×':'☰';
 }
 menu.addEventListener('click', () => setMenu(links.hidden));
-links.addEventListener('click', () => setMenu(false));
+links.addEventListener('click', e => {
+  if(e.target.closest('a'))setMenu(false);
+});
+document.addEventListener('click',e=>{
+  if(mobile.matches && !links.hidden && !e.target.closest('.bar'))setMenu(false);
+});
+const contents=document.querySelector('.contents');
+contents?.addEventListener('click',e=>{
+  if(e.target.closest('a'))contents.open=false;
+});
 document.addEventListener('keydown', e => {
   if (e.key==='Escape' && mobile.matches && !links.hidden) { setMenu(false); menu.focus(); }
 });

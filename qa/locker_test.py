@@ -105,10 +105,25 @@ def run(browser,engine):
         bad=p.evaluate("""async()=> (await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})).violations.map(v=>[v.id,v.nodes[0].target,v.nodes[0].failureSummary])""")
         if bad:errors.append(bad)
     def layouts(label):
-        for width in [320,375,430,720,768,920,1280,1440]:
+        for width in [320,360,375,390,430,667,720,768,844,920,1024,1280,1440]:
             p.set_viewport_size(dict(width=width,height=875))
             p.evaluate('document.fonts.ready')
+            p.evaluate('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))')
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(engine,label,width)
+            if label in ('career','sample','champions','seasons','records'):
+                first=label!='career' and width<=720
+                assert p.evaluate("document.querySelector('#content').nextElementSibling.id==='stats'")==first,(engine,label,width)
+            if width<=1024:
+                small=p.evaluate('''()=>Array.from(document.querySelectorAll('#dashboard button, #dashboard select, #dashboard summary, footer a'))
+                    .filter(x=>x.offsetHeight && x.offsetHeight<44).map(x=>x.id||x.className)''')
+                assert not small,(engine,label,width,small)
+            if label=='sample' and width==375:
+                before=p.url
+                p.click('#backToTabs')
+                assert p.url==before and p.evaluate("document.activeElement.dataset.page==='champions'")
+            if label=='standings' and width==320:
+                p.wait_for_selector('.tableScroll.hasColumns')
+                assert p.locator('.tableScroll.hasColumns').first.evaluate('el=>el.scrollWidth>el.clientWidth')
             if label in ('signup','login','confirmed') and width in (320,375,430):
                 button=p.locator('#submit').bounding_box()
                 assert button['height']>=44 and button['y']+button['height']<=(568 if width==320 else 650),(engine,label,width,button)

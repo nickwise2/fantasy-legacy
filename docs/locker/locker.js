@@ -330,6 +330,36 @@ async function load(notice){
     $('errorText').textContent='Your history couldn’t load. Check your connection and try again.'
   }finally{clearTimeout(timeout)}
 }
+// Move the selected section ahead of repeat totals on phones, in reading order.
+const compact=matchMedia('(max-width: 720px)')
+function placeSection(){
+  const first=compact.matches && ['champions','records','seasons'].includes(view?.page)
+  const content=$('content')
+  if(first && content.nextElementSibling!==$('stats'))$('stats').before(content)
+  if(!first && content.previousElementSibling!==$('socialTools'))$('socialTools').after(content)
+}
+compact.addEventListener('change',placeSection)
+$('backToTabs').onclick=()=>{
+  $('sections').querySelector('[aria-current]')?.focus({preventScroll:true})
+  $('sections').scrollIntoView({block:'start'})
+}
+
+// League tables appear asynchronously and can start inside closed details.
+const tables=$('content')
+function fitTables(){
+  const widths=Array.from(tables.querySelectorAll('.tableScroll'),frame=>
+    [frame,frame.clientWidth>0 && frame.scrollWidth>frame.clientWidth+1])
+  for(const [frame,wide] of widths)frame.classList.toggle('hasColumns',wide)
+}
+let measure=0
+function queueFit(){
+  if(!measure)measure=requestAnimationFrame(()=>{measure=0;fitTables()})
+}
+new MutationObserver(queueFit).observe(tables,{childList:true,subtree:true})
+tables.addEventListener('toggle',queueFit,true)
+window.addEventListener('resize',queueFit)
+document.fonts.ready.then(queueFit)
+
 function paint(){
   clearSharing?.()
   cancelLookup()
@@ -368,6 +398,7 @@ function paint(){
       if(latest())lookup=null
     }
   })
+  placeSection()
   clearSharing=sharing(model,view)
 }
 function change(evt){
@@ -388,11 +419,14 @@ function change(evt){
     if(b.dataset.go){
       const target=document.querySelector('[data-page="'+view.page+'"]')
       target.focus({preventScroll:true})
-      target.scrollIntoView({block:'start'})
+      if(!compact.matches)target.scrollIntoView({block:'start'})
     }
   }
   if(['sport','league','year'].includes(evt.target.id)||evt.target.closest('button[data-year]')){delete view.race;delete view.intel}
   paint()
+  if(compact.matches && evt.target.closest('button[data-page],button[data-go]')){
+    $('sections').scrollIntoView({block:'start'})
+  }
 }
 $('out').onclick=()=>{
   if(model?.closeConnection?.hasProof()&&!confirm('Restore your original Sleeper username before signing out. Sign out now?'))return
