@@ -108,7 +108,7 @@ h3{font-size:clamp(22px,2.2vw,30px);line-height:1.25;letter-spacing:-.045em}
 details summary{cursor:pointer;list-style:none;position:relative}
 summary::-webkit-details-marker{display:none}
 summary:after{content:'';width:8px;height:8px;transform:rotate(45deg);border-right:2px solid var(--sky);border-bottom:2px solid var(--sky);position:absolute;right:20px;top:24px}
-details[open] summary:after{transform:rotate(225deg)}
+details[open]>summary:after{transform:rotate(225deg)}
 .fact summary{padding:15px 40px 15px 18px}
 .fact summary strong{display:block;font-size:29px;letter-spacing:-.025em}
 .fact .sub{font-size:13px}
@@ -261,10 +261,27 @@ details[open] summary:after{transform:rotate(225deg)}
 .indexChoice select{margin:0;border-color:#48728b}
 .indexOverview{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;margin-bottom:8px}
 .indexNumber{font-size:clamp(38px,5vw,54px);letter-spacing:-.04em;line-height:1.12;font-variant-numeric:tabular-nums}
-.indexDetails{margin-top:14px;border-top:1px solid #35607e}
-.indexDetails summary{padding:13px 32px 6px 0;min-height:44px;font-weight:800}
-.indexDetails summary:after{right:6px;top:20px}
+.indexScores{display:grid;gap:14px}
+.indexDetails,.indexSeasons{border-top:1px solid #35607e}
+.sportIndex summary{padding:13px 32px 6px 0;min-height:44px;font-weight:800}
+.sportIndex summary:after{right:6px;top:20px}
 .indexDetails>.sub+.sub{margin-top:10px}
+.indexGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px;align-items:start}
+.formatScore,.indexSeason{background:#061526aa;border:1px solid #29516b;border-radius:12px}
+.formatScore{padding:14px 16px}
+.formatScore b,.liveResult b{display:block;color:var(--sky);font-variant-numeric:tabular-nums;font-size:32px;letter-spacing:-.04em;line-height:1.3}
+.indexCurrent h4,.liveResult b{color:var(--gold)}
+.indexCurrent .indexGrid,.indexSeasons .indexSeason{margin-top:10px}
+.indexSeason summary{padding:12px 36px 12px 14px}
+.indexSeason summary:after{right:16px}
+.indexSeason summary .sub{display:block;font-weight:550}
+.indexSeason summary:hover,.indexSeason[open] summary{color:var(--sky)}
+.indexReasons{margin:0 14px;padding-block:10px 14px;border-top:1px solid var(--rule)}
+.indexReasons .sub{margin-top:6px}
+.indexReasons .jump{white-space:normal;text-align:left}
+.indexLive{border-color:#786345;background:linear-gradient(110deg,#2e2923,#0a1727)}
+.liveResult{display:flex;gap:4px 16px;align-items:center;flex-wrap:wrap;margin-top:10px;color:var(--ink);font-variant-numeric:tabular-nums}
+.liveResult .sub{font-size:13px}
 .indexFactors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:6px 0 14px}
 .indexFactor{border-radius:10px;padding:12px;background:#061526aa}
 .indexFactor b{display:block;font-variant-numeric:tabular-nums;font-size:20px}

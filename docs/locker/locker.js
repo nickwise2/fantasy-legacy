@@ -1,9 +1,9 @@
-import {connections} from './connect.js?v=sports1'
+import {connections} from './connect.js?v=seasonindex1'
 import {routeCampaigns} from '../assets/channels.js'
 import {sampleBook} from './sample.js'
 import {GoTrueClient} from './auth.js'
 import {book} from './records.js?v=sports1'
-import {render,clearProfile} from './views.js?v=sportindex1'
+import {render,clearProfile} from './views.js?v=seasonindex1'
 import {archiveFields,ownedSeasons,privateBook,showRecovered} from './recovered.js?v=recovery2'
 
 import {readChallenge} from './challenge.js'
@@ -273,13 +273,15 @@ async function load(notice){
       return status
     }
     // One optional, owner-scoped read per refresh. Do not block Career or the league tools.
-    loaded.indices=!loaded.data.seasons.length?Promise.resolve({sport_indices:[]}):
-      read('/functions/v1/my-locker-v2',{method:'POST',headers:{...headers,'Content-Type':'application/json'},
+    loaded.indices=read('/functions/v1/my-locker-v2',{method:'POST',headers:{...headers,'Content-Type':'application/json'},
         body:JSON.stringify({sport_index:true}),signal:AbortSignal.any([control.signal,AbortSignal.timeout(20000)])})
         .then(r=>r.json()).catch(error=>{
           if(error.status===401&&current()&&model===loaded)leave('Please sign in again.',false)
           return null
         })
+    loaded.reviewIndex=(action,username)=>{
+      if(current()&&model===loaded)loaded.closeConnection?.review(action,username)
+    }
     model=loaded
     if(!loaded.data.seasons.length)view=defaults()
     screen('dashboard')

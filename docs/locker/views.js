@@ -2,7 +2,7 @@ import {scope,sportName,source,pct,mark,num,ordinal,personalRecords,seasonRecord
 
 import {node,box,p,sub,cup,link,section,stat,pick} from './components.js'
 import {playoffHistory,openRace} from './playoffs.js?v=intel3'
-import {indexPanel} from './fantasy-index.js'
+import {indexPanel} from './fantasy-index.js?v=seasonindex1'
 import {openIntel} from './intel.js?v=intel3'
 const $=id=>document.getElementById(id)
 const origin=s=>s.provider==='nfl'?'NFL Fantasy':source(s.provider)
@@ -71,7 +71,7 @@ function titleCards(rows,limit){
   }
   return grid
 }
-function showCareer(v,sample,state,indices){
+function showCareer(v,sample,state,indices,reviewIndex){
   const grid=box('careerGrid')
   const titles=section('Championships',null,link('Trophy case','champions'))
   const best=section('Personal bests',null,link('All records','records'))
@@ -89,7 +89,7 @@ function showCareer(v,sample,state,indices){
   lineup.append(sub('Playoff odds, weekly scenarios and Schedule swap for verified Sleeper leagues with weekly head-to-head scoring.'))
   const tools=section('League Intel',null,link('Explore tools','intel'))
   tools.append(sub('Standings, storylines, VS, trade comparisons, first pickups, Season Wrap and Sleeper baseball.'))
-  return [box('secondary careerLinks',lineup,tools),indexPanel(v,state,indices),grid,recent]
+  return [box('secondary careerLinks',lineup,tools),indexPanel(v,state,indices,reviewIndex),grid,recent]
 }
 function showChampions(v){
   const sectionEl=section('Championships',v.finals.length+' of '+v.completed.length+' completed league seasons have a recorded final finish. Only a final first-place finish counts.')
@@ -152,7 +152,7 @@ function showShare(v,state,sample,career){
   if(v.finals.length)summary.push(pick(t.championships,'championship')+' in '+pick(v.finals.length,'recorded finish','recorded finishes'))
   $('shareText').textContent=share.hidden?'':summary.join(' · ')+' — FantasyLocker · https://fantasylockerapp.com/?via=league'
 }
-export function render({data:connected,profile,photo,paError,sample,indices},state,read,personal){
+export function render({data:connected,profile,photo,paError,sample,indices,reviewIndex},state,read,personal){
   const {page}=state
   const career=!['playoffs','intel'].includes(page)
   const data=career&&personal?personal:connected
@@ -218,7 +218,8 @@ export function render({data:connected,profile,photo,paError,sample,indices},sta
     const race=section('Playoff race')
     $('content').replaceChildren(race,playoffHistory(v))
     openRace(race,v,state,read)
-  }else $('content').replaceChildren(...(v.rows.length?pages[page](v,sample,state,indices):[
+  }else $('content').replaceChildren(...(v.rows.length?pages[page](v,sample,state,indices,reviewIndex):[
+    ...(page==='career'&&!sample?[indexPanel(v,state,indices,reviewIndex)]:[]),
     box('empty',node('h3','','No history here yet'),sub(state.sport||state.league?'Reset your filters to see your other leagues.':'Select Connect Sleeper to verify your account. If your import is underway, use Refresh to check for new results.'))]))
   const date=new Date(data.calculated)
   $('updated').textContent=sample?'Sample records':Number.isFinite(date.valueOf())?'Checked '+date.toLocaleString():''

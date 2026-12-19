@@ -45,3 +45,54 @@ test('Only show an approved same-sport comparison after three years and enough p
     assert.equal(read({comparison:{...row.comparison,...c}}).rank,null)
   }
 })
+
+const outside={record_id:'private',season:2025,league_name:'West',team_name:'Bears',provider:'sleeper',
+  format:'head_to_head',reason:'unverified',action:'verify_sleeper',username:'Coach',
+  explanation:'Account not verified.',resolution:'Verify the original account.'}
+const unrated={eligible_records:0,rating:null,distinct_years:0,status:'insufficient_verified_history'}
+test('Unrated sports retain private explanations and exact Sleeper shortcuts, never account keys',()=>{
+  const details=[outside,{...outside,username:'bad name'},{...outside,username:null},
+    {...outside,provider:'fantrax',action:'connections'},{...outside,season:null,reason:'missing_year',action:'refresh'}]
+  const result=read({...unrated,excluded_records:details.length,season_details:details})
+  assert.equal(result.empty,true)
+  assert.deepEqual(result.seasons.map(s=>s.username),['Coach',null,null,null,null])
+  assert.deepEqual(result.seasons.map(s=>s.action),['verify_sleeper','connections','connections','none','refresh'])
+  assert.match(result.seasons[3].resolution,/Profile → Connected accounts/)
+  assert.equal(result.seasons[0].explanation,outside.explanation)
+  assert.equal(result.seasons[0].resolution,outside.resolution)
+  assert.equal(result.seasons.at(-1).year,null)
+  assert.ok(!JSON.stringify(result).includes(outside.record_id))
+  assert.deepEqual(read({season_details:[null,'malformed',{}]}).seasons,[])
+})
+test('A provisional preview requires seven scored head-to-head weeks and never changes career evidence',()=>{
+  const live={rating:1500,through_week:8,weeks:7,wins:4,losses:2,ties:1}
+  const current={...outside,action:'none',reason:'incomplete',live}
+  const details=season=>read({season_details:[season]}).seasons[0]
+  assert.deepEqual(details(current).live,{score:5000,week:8,weeks:7,record:'4–2–1'})
+  for(const bad of [{weeks:6,wins:3},{through_week:6},{wins:3},{ties:0},{losses:-1},{rating:900},{rating:'1500'}]){
+    assert.equal(details({...current,live:{...live,...bad}}).live,null)
+  }
+  for(const invalid of [{reason:'unverified'},{format:'categories'},{format:'roto'},{season:null}]){
+    assert.equal(details({...current,...invalid}).live,null)
+  }
+  const result=read({season_details:[current]})
+  assert.equal(result.score,4251)
+  assert.deepEqual(result.rank,read().rank)
+  assert.equal(result.seasons[0].username,null)
+})
+test('Categories and rotisserie have independent completed-season ratings and no rank',()=>{
+  const categories={format:'categories',rating:1575,eligible_records:2,distinct_years:1,method:'Category win rate.'}
+  const roto={...categories,format:'roto',rating:1111,method:'Relative placement.'}
+  const result=read({...unrated,format_ratings:[roto,categories]})
+  assert.deepEqual(result.separate,[
+    {label:'Categories',score:4251,eligible:2,years:1,method:categories.method},
+    {label:'Rotisserie',score:8890,eligible:2,years:1,method:roto.method}
+  ])
+  assert.equal(result.score,undefined)
+  assert.equal(result.rank,undefined)
+  for(const bad of [{rating:999},{rating:2001},{format:'overall'},{distinct_years:3},{eligible_records:0}]){
+    assert.deepEqual(read({format_ratings:[{...categories,...bad}]}).separate,[])
+  }
+  assert.deepEqual(read({format_ratings:[roto,roto,null]}).separate,[])
+  assert.equal(read({season_details:null,format_ratings:{}}).score,4251)
+})

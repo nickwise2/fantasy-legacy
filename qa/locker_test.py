@@ -77,6 +77,7 @@ def run(browser,engine):
                 delayed_index.append(r)
                 return
             if 'sports' in fail:return answer(dict(sport_indices=[]))
+            if not payload['trophy_room']['seasons'] and 'seasons' not in fail:return answer(dict(sport_indices=[]))
             factors=[dict(id=k,score=s,weight=w,seasons=2) for k,s,w in [
                 ('win_rate',68,40),('finish',88,35),('playoffs',100,15),('consistency',100,10)]]
             index=dict(version='fantasy-index-sport-v2',sport='football',rating=1575,eligible_records=2,
@@ -84,6 +85,23 @@ def run(browser,engine):
                        comparison=dict(status='ready',sport='football',scope='sport',
                             methodology_version='fantasy-index-sport-v2',percentile_version='fantasy-index-percentile-v1',
                             source_cutoff=datetime.datetime.now(datetime.timezone.utc).isoformat(),top_percent=12,population_size=500,minimum_population=500))
+            if 'seasons' in fail:
+                missing=dict(record_id='outside',season=2017,league_name='Old <b>West</b>',team_name='The Strikers',
+                    provider='sleeper',username='Coach',format='head_to_head',reason='unverified',
+                    explanation='Ownership is unverified.',resolution='Confirm the original Sleeper account.',action='verify_sleeper')
+                live=dict(missing,record_id='active',season=2026,league_name='Weeknight',
+                    action='refresh',reason='incomplete',explanation='The season is in progress.',resolution='Check again after games finish.',
+                    live=dict(rating=1500,through_week=8,weeks=7,wins=4,losses=2,ties=1))
+                original=dict(missing,record_id='original',season=2016,username='Roster',league_name='Old East')
+                football=dict(index,excluded_records=3,season_details=[missing,live,original])
+                other=dict(missing,provider='fantrax',action='none',reason='separate_format',explanation='Scored separately.',
+                    resolution='See the format rating above.')
+                baseball=dict(index,sport='baseball',rating=None,status='insufficient_verified_history',factors=[],
+                    eligible_records=0,excluded_records=2,distinct_years=0,
+                    format_ratings=[dict(format=f,eligible_records=1,distinct_years=1,rating=n,method=m) for f,n,m in
+                        [('categories',2000,'Category win rate and rank.'),('roto',1000,'Final rank adjusted for league size.')]],
+                    season_details=[dict(other,record_id='cat',format='categories'),dict(other,record_id='rot',format='roto')])
+                return answer(dict(sport_indices=[football,baseball]))
             return answer(dict(rating=1999,sport_indices=[index,dict(index,sport='basketball',rating=None,
                                eligible_records=0,excluded_records=1,distinct_years=0,factors=[],status='insufficient_verified_history')]))
         if path=='/functions/v1/career-honors':
@@ -204,6 +222,7 @@ def run(browser,engine):
             if (engine,width) in [('webkit',375),('chrome',1440)]:
                 p.screenshot(path=out/(label+engine+'.png'),full_page=True)
                 if label=='index':p.locator('.sportIndex').screenshot(path=out/('index-card-'+engine+'.png'))
+                if label in ('season-index','formats'):p.locator('.sportIndex').screenshot(path=out/(label+'-card-'+engine+'.png'))
         scan()
     def login():
         p.fill('#email','qa@example.invalid')
@@ -272,6 +291,51 @@ def run(browser,engine):
     assert '2 verified league seasons' in p.inner_text('.sportIndex')
     assert calls.count('/functions/v1/my-locker-v2')==1
     p.click('#reset')
+    fail.update({'seasons','linked'})
+    p.click('#refresh')
+    p.wait_for_selector('.indexLive')
+    assert p.inner_text('.indexNumber')=='4,251' and p.inner_text('.liveResult b')=='5,000'
+    assert '4–2–1' in p.inner_text('.liveResult') and 'Week 8' in p.inner_text('.liveResult')
+    p.click('.indexLive summary')
+    assert 'season is in progress' in p.inner_text('.indexLive')
+    p.click('.indexLive button')
+    p.wait_for_selector('.indexLive')
+    p.click('.indexSeasons>summary')
+    seasons=p.locator('.indexSeasons .indexSeason')
+    assert seasons.count()==2
+    seasons.first.locator('summary').click()
+    assert 'Old <b>West</b>' in seasons.first.inner_text() and 'Confirm the original' in seasons.first.inner_text()
+    assert not seasons.first.locator('summary b').count()
+    assert 'Coach' not in p.text_content('#socialTools') and 'Old <b>West</b>' not in p.text_content('#shareText')
+    layouts('season-index')
+    imports=calls.count('/functions/v1/import-sleeper-v2')
+    seasons.first.locator('button').click()
+    p.wait_for_selector('#sleeperName')
+    assert p.locator('#sleeperName').evaluate('el=>el.readOnly && el.value==="Coach"')
+    assert 'Coach' not in p.url and not p.is_visible('#verifyName')
+    seasons.last.locator('summary').click()
+    seasons.last.locator('button').click()
+    assert '@Roster is already verified' in p.inner_text('#connectSteps') and not p.is_visible('#sleeperName')
+    assert calls.count('/functions/v1/import-sleeper-v2')==imports
+    seasons.first.locator('button').click()
+    p.click('#connectSteps .primary')
+    p.wait_for_selector('#verifyName')
+    seasons.last.locator('button').click()
+    assert 'Verify @Coach' in p.inner_text('#connectSteps') and calls.count('/functions/v1/import-sleeper-v2')==imports+1
+    p.once('dialog',lambda d:d.accept())
+    p.get_by_text('Start over',exact=True).click()
+    assert p.input_value('#sleeperName')==''
+    p.click('#connections')
+    p.select_option('.sportIndex select','Baseball')
+    assert p.locator('.formatScore b').all_inner_texts()==['1','10,000']
+    assert 'Rotisserie' in p.text_content('.sportIndex') and 'Categories' in p.text_content('.sportIndex')
+    assert 'needs verified' not in p.inner_text('.sportIndex') and not p.locator('.indexLive,.indexNumber').count()
+    assert 'Coach' not in p.text_content('.sportIndex')
+    p.click('.indexSeasons>summary')
+    seasons.first.locator('summary').click()
+    assert 'Scored separately' in seasons.first.inner_text() and not seasons.first.locator('button').count()
+    layouts('formats')
+    fail.clear()
     fail.add('index-error')
     p.click('#refresh')
     p.wait_for_selector('.indexContent')
@@ -597,6 +661,14 @@ def run(browser,engine):
     assert 'No history here yet' in p.inner_text('#content')
     assert 'Sunday North' not in p.text_content('body') and 'sundaymanager' not in p.text_content('body')
     p.wait_for_selector('#sleeperName')
+    fail.add('seasons')
+    p.click('#refresh')
+    p.wait_for_selector('.indexLive')
+    assert p.is_visible('#sleeperName') and p.is_visible('#content .empty') and not p.is_visible('#stats')
+    fail.clear()
+    p.click('#refresh')
+    p.wait_for_selector('#sleeperName')
+    p.wait_for_selector('.sportIndex',state='detached')
     layouts('connect')
     fail.add('long')
     p.fill('#sleeperName','@Coach');p.click('#connectSteps .primary')
