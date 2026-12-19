@@ -1,9 +1,10 @@
-import {connections} from './connect.js'
+import {connections} from './connect.js?v=sports1'
 import {routeCampaigns} from '../assets/channels.js'
 import {sampleBook} from './sample.js'
 import {GoTrueClient} from './auth.js'
-import {book} from './records.js?v=career2'
-import {render,clearProfile} from './views.js?v=career2'
+import {book} from './records.js?v=sports1'
+import {render,clearProfile} from './views.js?v=sportindex1'
+import {archiveFields,ownedSeasons,privateBook,showRecovered} from './recovered.js?v=recovery2'
 
 import {readChallenge} from './challenge.js'
 import {sharing,welcome,followInvite,clearJoin} from './sharing.js'
@@ -12,7 +13,9 @@ const origin='https://mxpsrrqazusaiqmskstm.supabase.co'
 // Client publishable key only. Row policies and career-honors use the signed-in owner.
 const apikey='sb_publishable_p0gXOi_1QCujEmFeVMoBvQ_Xpipaw3Y'
 const $=id=>document.getElementById(id)
-let client, managerID, model, request, view, lookup
+let client, managerID, model, request, view
+const lookups=new Map()
+let recovered=[], personal
 const defaults=()=>({page:'career',sport:'',league:'',year:''})
 const entry=new URL(location.href)
 const confirmedLink=entry.searchParams.has('code')||entry.hash.includes('access_token=')
@@ -99,8 +102,8 @@ function hidePassword(){
   $('reveal').textContent='Show'
 }
 function cancelLookup(){
-  lookup?.abort()
-  lookup=null
+  for(const controller of lookups.values())controller.abort()
+  lookups.clear()
 }
 function dispose(){
   clearSharing?.()
@@ -112,6 +115,8 @@ function dispose(){
   model?.closeConnection?.()
   if(model?.photo)URL.revokeObjectURL(model.photo)
   model=null
+  recovered=[]
+  personal=null
   $('planInfo').hidden=true
   $('plan').setAttribute('aria-expanded','false')
   $('plan').textContent='Checking plan…'
@@ -239,14 +244,17 @@ async function load(notice){
       if(!r.ok)throw Object.assign(Error('Unable to load'),{status:r.status})
       return r
     }
-    const rows=async(table,columns,key)=>{
+    const rows=async(table,columns,key,options)=>{
       const q=new URLSearchParams({select:columns,[key]:'eq.'+owner})
-      return (await read('/rest/v1/'+table+'?'+q)).json()
+      return (await read('/rest/v1/'+table+'?'+q,options)).json()
     }
+    const seasonFields='id,season,provider,sport,external_league_id,season_complete,points_for,points_against'
+    const categories='career_record_format_evidence(evidence_version,format_subtype,category_wins,category_losses,category_ties,opponent_wins,opponent_losses,opponent_ties)'
     const [profiles,honors,extra]=await Promise.all([
       rows('profiles','id,username,display_name,avatar_path','id'),
       read('/functions/v1/career-honors',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()),
-      rows('career_records','id,season,provider,sport,external_league_id,season_complete,points_for,points_against','profile_id').catch(()=>null)
+      rows('career_records',seasonFields+',scoring_format,'+categories,'profile_id')
+        .catch(e=>e.status===400?rows('career_records',seasonFields,'profile_id'):null).catch(()=>null)
     ])
     if(!current())return
     if(profiles.length!==1||profiles[0].id!==owner||!profiles[0].username)throw Error('No profile')
@@ -264,6 +272,14 @@ async function load(notice){
       if(!current()||status.eligible!==true)throw Error('Unable to confirm team')
       return status
     }
+    // One optional, owner-scoped read per refresh. Do not block Career or the league tools.
+    loaded.indices=!loaded.data.seasons.length?Promise.resolve({sport_indices:[]}):
+      read('/functions/v1/my-locker-v2',{method:'POST',headers:{...headers,'Content-Type':'application/json'},
+        body:JSON.stringify({sport_index:true}),signal:AbortSignal.any([control.signal,AbortSignal.timeout(20000)])})
+        .then(r=>r.json()).catch(error=>{
+          if(error.status===401&&current()&&model===loaded)leave('Please sign in again.',false)
+          return null
+        })
     model=loaded
     if(!loaded.data.seasons.length)view=defaults()
     screen('dashboard')
@@ -276,13 +292,14 @@ async function load(notice){
     loaded.closeConnection=connections({
       empty:!loaded.data.seasons.length,
       refresh:message=>{if(current()){view=defaults();load(message)}},
-      async read(body,signal){
+      async read(body,signal,preview){
+        if(preview!==undefined&&(!['fantrax','fleaflicker'].includes(preview)||body?.action!=='lookup'))throw Error('Preview only')
         const {data:{session}}=await auth.getSession()
         if(!current()||session?.user?.id!==owner){
           if(current())leave('Please sign in again.',false)
           throw Error('Inactive')
         }
-        const path=body?'/functions/v1/import-sleeper-v2':'/rest/v1/platform_accounts?'+new URLSearchParams({
+        const path=body?'/functions/v1/import-'+(preview??'sleeper')+'-v2':'/rest/v1/platform_accounts?'+new URLSearchParams({
           select:'id,external_username,ownership_status',profile_id:'eq.'+owner,provider:'eq.sleeper',
           ownership_status:'eq.verified',disconnected_at:'is.null'})
         const response=await fetch(origin+path,{
@@ -312,6 +329,18 @@ async function load(notice){
         if(e?.status===401)return leave('Please sign in again.',false)
         showPlan(null)
       })
+    // Optional and isolated from the record book, sharing and invitation model.
+    rows('personal_season_archive',archiveFields,'profile_id',{
+      signal:AbortSignal.any([control.signal,AbortSignal.timeout(15000)])
+    }).then(data=>{
+      if(!current()||model!==loaded)return
+      const rows=ownedSeasons(data,owner)
+      const display=privateBook(loaded.data,rows,extra)
+      recovered=rows
+      personal=display
+      if(display===loaded.data)showRecovered(recovered,view,$('content'),display)
+      else if(!['playoffs','intel'].includes(view.page))paint()
+    }).catch(()=>{}) // Older deployments may not have the archive yet.
     const path=profile.avatar_path
     if(path?.startsWith(owner+'/')&&/^[a-f0-9-]+\/[a-f0-9-]+\.jpg$/i.test(path)){
       read('/storage/v1/object/authenticated/profile-photos/'+path).then(r=>r.blob()).then(blob=>{
@@ -367,10 +396,13 @@ function paint(){
   const active=()=>snapshot===model && client===auth && owner===managerID
   render(model,view,async (body,endpoint="playoff-race")=>{
     if(!active()||snapshot.sample)return
-    cancelLookup()
-    const control=lookup=new AbortController()
+    // The optional Cup menu check must never interrupt the selected tool.
+    const channel=endpoint==='playoff-race'&&body.cup_eligibility===true?'eligibility':'tool'
+    lookups.get(channel)?.abort()
+    const control=new AbortController()
+    lookups.set(channel,control)
     const timeout=setTimeout(()=>control.abort(),45000)
-    const latest=()=>active()&&lookup===control
+    const latest=()=>active()&&lookups.get(channel)===control
     try{
       const {data:{session}}=await auth.getSession()
       if(!latest())return
@@ -395,9 +427,10 @@ function paint(){
       throw error
     }finally{
       clearTimeout(timeout)
-      if(latest())lookup=null
+      if(latest())lookups.delete(channel)
     }
-  })
+  },personal)
+  showRecovered(recovered,view,$('content'),personal)
   placeSection()
   clearSharing=sharing(model,view)
 }
@@ -456,7 +489,7 @@ if(window.top===window.self && (location.origin==='https://fantasylockerapp.com'
     model={sample:true,data:sampleBook(),profile:{username:'FourthAndGold',display_name:'Sample manager'}}
     view={...defaults(),sport:entry.searchParams.get('sport')||''}
     screen('dashboard')
-    for(const key of ['connections','plan','refresh'])$(key).hidden=true
+    for(const key of ['accountActions','plan','refresh'])$(key).hidden=true
     for(const page of ['playoffs','intel'])document.querySelector('[data-page="'+page+'"]').hidden=true
     $('out').textContent='Sign in'
     $('out').onclick=()=>{

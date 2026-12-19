@@ -104,3 +104,67 @@ test('Apple campaigns isolate placements and never forward arbitrary parameters'
   for(const a of links.slice(2,5))assert.equal(a.href,a.getAttribute())
   assert.equal(links[5].href,campaignURL('instagram'))
 })
+test('Only real seasons populate Baseball and Hockey. Provider abbreviations resolve without crossing sports.',()=>{
+  const {payload,extras}=fixture()
+  const rows=payload.trophy_room.seasons
+  const cases=[['MLB','baseball','fantrax'],['baseball','mlb','fantrax'],
+               ['ice_hockey','NHL','fleaflicker'],['NHL','baseball','fleaflicker']]
+  cases.forEach(([sport,raw,provider],i)=>{
+    Object.assign(rows[i],{sport,provider})
+    Object.assign(extras[i],{sport:raw,provider})
+  })
+  const data=book(payload,extras)
+  assert.deepEqual(data.sports,['Baseball','Hockey'])
+  const baseball=scope(data,'Baseball')
+  assert.deepEqual(baseball.titles.map(r=>r.id),['b'])
+  assert.deepEqual(baseball.rows.map(r=>r.pa),[123422,123422])
+  const hockey=scope(data,'Hockey')
+  assert.deepEqual(hockey.titles,[])
+  assert.deepEqual(hockey.last.map(r=>r.id),['c'])
+  assert.deepEqual(hockey.rows.map(r=>r.pa),[null,123422])
+  assert.equal(scope(data,'Baseball','two').rows.length,0)
+  assert.equal(scope(data,'Hockey','two','2021').rows[0].id,'c')
+  assert.deepEqual(book(fixture().payload).sports,['Football'])
+})
+test('Category evidence is separate from head-to-head decisions and season scoring',()=>{
+  const {payload,extras}=fixture()
+  const rows=payload.trophy_room.seasons
+  const evidence={evidence_version:'format-evidence-v1',category_wins:94,category_losses:57,category_ties:9}
+  for(const r of [rows[0],extras[0]])Object.assign(r,{sport:'baseball',provider:'fantrax'})
+  Object.assign(rows[0],{format:'categories',regular_rank:3,finish:null})
+  Object.assign(extras[0],{scoring_format:'categories',career_record_format_evidence:evidence})
+  payload.trophy_room.personal_bests=[]
+  const read=()=>scope(book(payload,extras),'Baseball')
+  const v=read()
+  assert.deepEqual(v.rows[0].categoryRecord,{wins:94,losses:57,ties:9})
+  assert.equal(v.rows[0].regular_rank,3)
+  assert.equal(v.played.length,0)
+  assert.equal(v.finals.length,0)
+  assert.deepEqual(seasonRecords(v),[])
+  for(const nested of [null,[evidence,evidence],{...evidence,category_losses:-1},{...evidence,evidence_version:'unknown'}]){
+    extras[0].career_record_format_evidence=nested
+    assert.equal(read().rows[0].categoryRecord,null)
+  }
+  Object.assign(extras[0],{career_record_format_evidence:evidence,scoring_format:'head_to_head'})
+  assert.equal(read().rows[0].categoryRecord,null)
+})
+test('Most categories displays one decision per matchup without adding career games, points or category wins',()=>{
+  for(const [provider,sport] of [['fantrax','baseball'],['fleaflicker','hockey']]){
+    const {payload,extras}=fixture()
+    const row=payload.trophy_room.seasons[0]
+    const evidence={evidence_version:'format-evidence-v1',format_subtype:'most_categories',
+      opponent_wins:12,opponent_losses:7,opponent_ties:1,category_wins:90,category_losses:65,category_ties:5}
+    Object.assign(row,{provider,sport,format:'categories',wins:null,losses:null,ties:null,finish:null})
+    Object.assign(extras[0],{provider,sport,scoring_format:'categories',career_record_format_evidence:evidence})
+    const read=()=>scope(book(payload,extras),sport==='baseball'?'Baseball':'Hockey')
+    const v=read()
+    assert.deepEqual(v.rows[0].matchupRecord,{wins:12,losses:7,ties:1})
+    assert.equal(v.rows[0].categoryRecord,null)
+    assert.equal(v.totals.games,0)
+    assert.equal(v.totals.win_rate,null)
+    assert.deepEqual(seasonRecords(v),[])
+    evidence.opponent_ties=null
+    assert.equal(read().rows[0].matchupRecord,null)
+    assert.equal(read().rows[0].categoryRecord,null)
+  }
+})

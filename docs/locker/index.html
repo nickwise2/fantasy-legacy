@@ -12,11 +12,11 @@
 <link rel="canonical" href="https://fantasylockerapp.com/locker/">
 <meta property="og:title" content="My Locker | FantasyLocker">
 <link rel="icon" href="/assets/mark.webp">
-<link rel="stylesheet" href="locker.css?v=mobile1">
-<link rel="stylesheet" href="league.css">
+<link rel="stylesheet" href="locker.css?v=sportindex1">
+<link rel="stylesheet" href="league.css?v=intel3">
 <link rel="stylesheet" href="sharing.css">
 <link rel="stylesheet" href="mobile.css?v=phones2">
-<script type="module" src="locker.js?v=phones2"></script>
+<script type="module" src="locker.js?v=sportindex1"></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -64,8 +64,12 @@
 <section id="dashboard" hidden>
 <div id="demoBar" hidden><div><strong>Sample Locker</strong><p>Illustrative records</p></div><a href="/locker/?start=1">Start free →</a></div>
 <div class="identity"><div id="avatar" aria-hidden="true"></div><div><p class="kicker">Career profile</p><h2 id="handle" tabindex="-1"></h2><p id="detail"></p><button type="button" id="plan" aria-controls="planInfo" aria-expanded="false">Checking plan…</button></div>
-<button type="button" id="connections" aria-expanded="false" aria-controls="connectPanel">Connect Sleeper</button></div>
-<section id="connectPanel" hidden aria-label="Sleeper connection">
+<div id="accountActions">
+<button type="button" id="connections" aria-expanded="false" aria-controls="connectPanel">Connect Sleeper</button>
+<button type="button" id="previewSports" aria-expanded="false" aria-controls="sportsPanel">Preview baseball &amp; hockey</button>
+</div></div>
+<section id="sportsPanel" class="connectionPanel" hidden aria-label="Baseball and hockey preview"></section>
+<section id="connectPanel" class="connectionPanel" hidden aria-label="Sleeper connection">
 <div id="connectSteps"></div>
 <p id="connectionMessage" role="status" hidden></p>
 </section>

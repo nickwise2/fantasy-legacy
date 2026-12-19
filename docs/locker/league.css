@@ -93,3 +93,19 @@
 .vsBanner.locked{background:radial-gradient(ellipse 16% 75%,#263a61,#020306)}
 .intel>.intel>label{position:relative}
 .intel>.intel>label:after{content:'';position:absolute;bottom:20px;right:16px;width:7px;height:7px;transform:rotate(45deg);border-right:2px solid var(--sky);border-bottom:2px solid var(--sky);pointer-events:none}
+.finishCard{background:radial-gradient(ellipse at top right,#15496380,transparent 62%),#0c2034;overflow-wrap:anywhere;gap:12px}
+.racePanel .finishCard h4{font-size:clamp(23px,3vw,32px);letter-spacing:-.03em}
+.finishRow{border-top:1px solid #345069;padding-top:12px;min-width:0;flex:1}
+.finishLine{display:flex;flex-wrap:wrap;gap:2px 14px;justify-content:space-between;align-items:center;font-size:18px}
+.finishLine b,.finishDetail strong{color:var(--sky)}
+.finishLine b{font-variant-numeric:tabular-nums;font-size:23px}
+.finishOpen summary{display:flex;align-items:center;gap:12px;list-style:none}
+.finishOpen summary::after{position:static;flex:none;margin:4px 3px 0 0}
+.finishCard .utility button.action{color:#06213b;border-color:var(--sky)}
+.finishOpen .finishLine b{font-size:20px}
+.finishOpen .finishLine{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;font-size:16px}
+@media(max-width:355px){.finishOpen .finishLine{display:flex}}
+.finishDetail{padding:12px 16px;background:#061423b3;border-radius:12px;display:grid;gap:4px;font-variant-numeric:tabular-nums;font-size:15px}
+.finishOpen .finishDetail{margin-top:10px}
+.finishExtra{color:var(--gold);font-size:14px}
+.finishCard .utility .sub{white-space:pre-line}

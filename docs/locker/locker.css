@@ -77,7 +77,8 @@ input:focus,select:focus{border-color:var(--sky)}
 .filters label{position:relative;color:var(--dim);min-width:0;font-size:13px}
 .filters label:first-child{width:180px}
 .filters label:nth-child(2){width:min(50%,400px)}
-.filters label:after{content:'';position:absolute;bottom:20px;right:16px;width:7px;height:7px;transform:rotate(45deg);border-right:2px solid var(--sky);border-bottom:2px solid var(--sky);pointer-events:none}
+.previewFields>div{position:relative;min-width:0}
+.filters label:after,.previewFields>div:after,.indexChoice:after{content:'';position:absolute;bottom:20px;right:16px;width:7px;height:7px;transform:rotate(45deg);border-right:2px solid var(--sky);border-bottom:2px solid var(--sky);pointer-events:none}
 select{-webkit-appearance:none;appearance:none;margin-top:4px;background:var(--card);color:white;font-size:15px;padding:9px 36px 9px 12px;text-overflow:ellipsis;border-radius:8px}
 #reset{padding:0 12px}
 #stats,.facts,.secondary,.titles,.careerGrid,.breakdown{display:grid;gap:16px;grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -189,13 +190,20 @@ details[open] summary:after{transform:rotate(225deg)}
 #shareText{font-size:16px;color:var(--ink);padding:12px 14px;margin-top:10px;background:var(--card);border:1px solid var(--rule);border-radius:10px;user-select:all}
 #copyResult{margin-left:10px}
 .identity>div:nth-child(2){flex:1;min-width:0}
-#connections{background:#122c43;border:1px solid #417089;border-radius:10px;font-size:14px;color:var(--sky);padding:8px 16px}
-#connections[aria-expanded=true]{color:var(--ink)}
-#connectPanel{padding:clamp(16px,3vw,28px);max-width:710px;margin-bottom:14px;background:linear-gradient(110deg,#11283d,#091929);border:1px solid #3d6584;border-radius:16px}
-#connectPanel form{margin:14px 0}
-#connectPanel h3{font-size:23px;letter-spacing:-.03em}
-#connectPanel .sub{margin-top:10px;line-height:1.65}
-#connectPanel .primary{margin:14px 0;justify-content:center;max-width:360px}
+#accountActions{display:grid;gap:8px}
+#accountActions button{background:#122c43;border:1px solid #417089;border-radius:10px;font-size:14px;color:var(--sky);padding:8px 16px}
+#accountActions button[aria-expanded=true]{border-color:var(--sky);color:var(--ink)}
+#sportsPanel .previewFields{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));margin-bottom:14px}
+#sportsPanel :is(select,input){margin-top:5px;font-size:16px}
+#sportsPanel select{padding-inline:10px 30px}
+#sportsPanel .previewFields label{margin:0}
+#notice .formatNote{margin:12px 0;color:var(--dim);font-size:14px}
+#sportsPanel ul{margin-block:8px;padding-inline-start:22px}
+.connectionPanel{padding:clamp(16px,3vw,28px);max-width:710px;margin-bottom:14px;background:linear-gradient(110deg,#11283d,#091929);border:1px solid #3d6584;border-radius:16px}
+.connectionPanel form{margin:14px 0}
+.connectionPanel h3{font-size:23px;letter-spacing:-.03em}
+.connectionPanel .sub{margin-top:10px;line-height:1.65}
+.connectionPanel .primary{margin:14px 0;justify-content:center;max-width:360px}
 #sleeperName{max-width:360px}
 #deadline{color:var(--gold);font-variant-numeric:tabular-nums}
 .codeRow{padding:10px 14px;background:#071524;border-radius:10px;margin-block:12px}
@@ -210,7 +218,7 @@ details[open] summary:after{transform:rotate(225deg)}
  .filters label:nth-child(2){grid-row:2;grid-column:1/3}
  #reset{grid-column:2}
  .identity{display:grid;grid-template-columns:auto minmax(0,1fr)}
- #connections{grid-column:1/-1}
+ #accountActions{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr))}
  .yearLine{font-size:13px;gap:4px;grid-template-columns:.77fr 1fr 1fr 1fr}
  .yearLine .sub{display:none}
  .accountMode button{font-size:14px;line-height:1.25}
@@ -243,4 +251,26 @@ details[open] summary:after{transform:rotate(225deg)}
  #dashboard>.filters{gap:6px 10px;margin:12px 0}
  #reset:disabled{display:none}
  #dashboard>.filters:has(#yearFilter[hidden]):has(#reset:disabled) label:first-child{grid-column:1/-1}
+}
+
+/* The rating is career-wide within one sport, independent of the headline totals. */
+.sportIndex{padding:clamp(14px,2vw,24px);border:1px solid #387696;border-radius:16px;background:linear-gradient(115deg,#11324b,#0b1c31 62%)}
+.sportIndex h3 span,.indexSport,.indexNumber,.indexFactor b{color:var(--sky)}
+.sportIndex .heading{flex-wrap:wrap;gap:8px 16px}
+.indexChoice{position:relative;max-width:100%}
+.indexChoice select{margin:0;border-color:#48728b}
+.indexOverview{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;margin-bottom:8px}
+.indexNumber{font-size:clamp(38px,5vw,54px);letter-spacing:-.04em;line-height:1.12;font-variant-numeric:tabular-nums}
+.indexDetails{margin-top:14px;border-top:1px solid #35607e}
+.indexDetails summary{padding:13px 32px 6px 0;min-height:44px;font-weight:800}
+.indexDetails summary:after{right:6px;top:20px}
+.indexDetails>.sub+.sub{margin-top:10px}
+.indexFactors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:6px 0 14px}
+.indexFactor{border-radius:10px;padding:12px;background:#061526aa}
+.indexFactor b{display:block;font-variant-numeric:tabular-nums;font-size:20px}
+@media(max-width:570px){
+ .indexFactors{grid-template-columns:minmax(0,1fr);gap:6px}
+ .indexFactor{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;font-size:14px;padding:9px 11px}
+ .indexFactor b{font-size:16px}
+ .indexFactor .sub{grid-column:1/-1}
 }
