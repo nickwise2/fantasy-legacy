@@ -3,6 +3,10 @@ import {node,box,sub} from './components.js'
 
 const $=id=>document.getElementById(id)
 const method='username_v1'
+export function sleeperUsername(value){
+  const name=typeof value==='string'?value.trim().replace(/^@/,''):''
+  return /^[A-Za-z0-9_-]{2,64}$/.test(name)?name:null
+}
 function button(label,action,cls='jump'){
   const b=node('button',cls,label)
   b.type='button'
@@ -101,29 +105,37 @@ export function connections({read,refresh,empty}){
     if(data.records===0)return 'No eligible seasons were returned. Previous records stay in your Locker.'
     return 'History refreshed. Check Career for your available seasons.'
   }
-  function form(){
-    const title=node('h3','','Connect Sleeper')
+  function form(target=null){
+    const title=node('h3','',target?'Verify @'+target:'Connect Sleeper')
     steps.replaceChildren(title)
     for(const account of accounts||[]){
       if(!account.id||account.ownership_status!=='verified')continue
+      if(target&&sleeperUsername(account.external_username)?.toLowerCase()!==target.toLowerCase())continue
       steps.append(box('codeRow',node('strong','','@'+account.external_username),
         button('Refresh import',()=>action({action:'sync',account_id:account.id},data=>refresh(result(data))))))
+      if(target){
+        title.textContent='@'+target+' is already verified'
+        steps.append(sub('Refresh this account’s import to check for missing seasons.'))
+        return
+      }
     }
     const label=node('label','','Your Sleeper username')
     label.htmlFor='sleeperName'
     const input=node('input','')
     input.id='sleeperName';input.autocomplete='off';input.spellcheck=false
     input.required=true;input.maxLength=64;input.placeholder='Exact username'
+    if(target){input.value=target;input.readOnly=true}
     const submit=node('button','primary','Start verification →')
     submit.type='submit'
     const f=node('form','',label,input,submit)
     f.onsubmit=e=>{
       e.preventDefault()
-      const username=input.value.trim().replace(/^@/,'')
-      if(!/^[A-Za-z0-9_-]{2,64}$/.test(username))return show('Enter your exact Sleeper username, without spaces.',true)
+      if(!f.isConnected||proof)return
+      const username=sleeperUsername(input.value)
+      if(!username||(target&&username!==target))return show('Enter your exact Sleeper username, without spaces.',true)
       if(accounts?.some(a=>String(a.external_username).toLowerCase()===username.toLowerCase()))return show('Already linked here. Choose Refresh import above.')
       action({action:'start',verification_method:method,username},data=>{
-        if(!data?.challenge_id||data.verification_method!==method||!/^[A-Za-z0-9]{3,15}$/.test(data.code)||
+        if(!data?.challenge_id||data.verification_method!==method||typeof data.code!=='string'||!/^[A-Za-z0-9]{3,15}$/.test(data.code)||
            !Number.isFinite(Date.parse(data.expires_at))||Date.parse(data.expires_at)<=Date.now()||
            data.sleeper_username?.toLowerCase()!==username.toLowerCase()){
           show('Check your username and request a fresh code before changing anything in Sleeper.',true)
@@ -135,8 +147,10 @@ export function connections({read,refresh,empty}){
         timer=setInterval(tick,1000)
       })
     }
-    steps.append(sub('Bring your available football and basketball seasons into this Locker. Only verify an account you manage. We save the account ID and import its history after verification.'),
+    steps.append(sub(target?'Check that you still control @'+target+' in Sleeper before you start. Your connections stay in place during verification.':
+      'Bring your available football and basketball seasons into this Locker. Only verify an account you manage. We save the account ID and import its history after verification.'),
       sub('You’ll temporarily change your Sleeper username. Save the original first. Someone else could claim it during the change. Start only when you’re ready to put it back. No Sleeper password needed.'),f)
+    if(target)steps.append(button('Use another account',()=>{show();form();$('sleeperName').focus()}))
   }
   function stop(){
     clearInterval(timer)
@@ -173,16 +187,27 @@ export function connections({read,refresh,empty}){
       sub('After verification, or if you stop, put this original username back in Sleeper.'),
       copyRow(original,'original name'),reset)
   }
-  function open(visible){
+  function open(visible,target=null,focus=false){
     if(visible)previewOpen(false)
     panel.hidden=!visible
     toggle.setAttribute('aria-expanded',String(visible))
-    if(visible&&accounts===null){
+    if(!visible)return
+    function display(){
+      show()
+      form(target)
+      if(focus){
+        const title=steps.querySelector('h3')
+        title.tabIndex=-1
+        title.focus({preventScroll:true})
+        panel.scrollIntoView({block:'start'})
+      }
+    }
+    if(accounts===null){
       action(null,data=>{
         accounts=data.filter(a=>a.ownership_status==='verified')
-        form()
+        display()
       })
-    }
+    }else display()
   }
   toggle.onclick=()=>open(panel.hidden)
   open(empty)
@@ -201,5 +226,14 @@ export function connections({read,refresh,empty}){
     show()
   }
   close.hasProof=()=>!!proof
+  // An index shortcut can open a fresh form, never start a proof or replace one in progress.
+  close.review=(action,value)=>{
+    if(!active())return
+    if(busy||proof){panel.scrollIntoView({block:'start'});return}
+    if(action==='refresh')return $('refresh').click()
+    const target=action==='verify_sleeper'?sleeperUsername(value):null
+    open(true,target,true)
+    panel.scrollIntoView({block:'start'})
+  }
   return close
 }
