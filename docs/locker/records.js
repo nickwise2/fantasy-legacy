@@ -1,14 +1,34 @@
 // This view only scopes the signed-in manager's canonical Trophy Room.
 // Never add a season by username, re-score matchups, or infer a championship.
 const label = s => String(s || '').trim().toLowerCase()
-export const sportName = s => label(s).replace(/\b\w/g, c => c.toUpperCase()) || 'Unspecified sport'
+const sportKey = s => {
+  const key=label(s)
+  if(key==='mlb')return 'baseball'
+  if(['nhl','ice hockey','ice_hockey','ice-hockey'].includes(key))return 'hockey'
+  return key
+}
+export const sportName = s => sportKey(s).replace(/\b\w/g, c => c.toUpperCase()) || 'Unspecified sport'
 export const source = p => ({sleeper:'Sleeper',fantrax:'Fantrax',fleaflicker:'Fleaflicker',espn:'ESPN',yahoo:'Yahoo'})[label(p)] || sportName(p)
 const id = x => String(x).toLowerCase()
 const count = x => Number.isInteger(x) && x >= 0
 const score = n => Number.isFinite(n) && Math.abs(n)<1e8 ? Math.sign(n)*Math.round((Math.abs(n)+Number.EPSILON*Math.abs(n))*100) : null
 const unique = rows => [...new Set(rows)]
 const newest = (a,b) => b.year-a.year || id(a.id).localeCompare(id(b.id))
-export const hasRecord = r => [r.wins,r.losses,r.ties].every(count)
+export const hasRecord = r => (!r.format||['head_to_head','median_head_to_head'].includes(r.format))&&[r.wins,r.losses,r.ties].every(count)
+function categoryEvidence(season,rows){
+  if(season.format!=='categories'||rows.length!==1||rows[0].scoring_format!=='categories')return null
+  const nested=rows[0].career_record_format_evidence
+  const e=Array.isArray(nested)&&nested.length===1?nested[0]:nested
+  if(e?.evidence_version!=='format-evidence-v1')return null
+  // A most-categories matchup awards one decision. Neither kind of evidence
+  // contributes to the manager's head-to-head record or fantasy points.
+  if(e.format_subtype==='most_categories'){
+    const record={wins:e.opponent_wins,losses:e.opponent_losses,ties:e.opponent_ties}
+    return {mostCategories:true,matchupRecord:hasRecord(record)?record:null}
+  }
+  const record={wins:e.category_wins,losses:e.category_losses,ties:e.category_ties}
+  return {categoryRecord:hasRecord(record)?record:null}
+}
 export const pct = x => Number.isFinite(x) ? x.toLocaleString('en-US',{style:'percent',maximumFractionDigits:1}) : '—'
 export const num = x => Number.isFinite(x) ? x.toLocaleString('en-US',{maximumFractionDigits:2}) : '—'
 export const mark = r => hasRecord(r) ? [r.wins,r.losses,r.ties].join('–') : '—'
@@ -23,16 +43,17 @@ export function book(payload, extras=[]) {
     room.summary.season_count!==room.seasons.length || unique(room.seasons.map(s=>id(s.id))).length!==room.seasons.length)
     throw Error('Incomplete career data')
   const seasons=room.seasons.map(s=>{
-    const pf=score(s.points)
+    const unscored=['categories','roto','unknown'].includes(s.format)
+    const pf=unscored?null:score(s.points)
     const sourceRows=extras.filter(r=>id(r.id)===id(s.id) && r.season===s.year &&
-      label(r.sport)===label(s.sport) && label(r.provider)===label(s.provider))
+      sportKey(r.sport)===sportKey(s.sport) && label(r.provider)===label(s.provider))
     const leagueID=sourceRows.length===1 && /^\d{5,30}$/.test(sourceRows[0].external_league_id)
       ? String(sourceRows[0].external_league_id) : null
     const matches=sourceRows.filter(r=>r.season_complete===true)
     const paValues=unique(matches.map(r=>score(r.points_against)).filter(n=>n!==null))
     const aligned=matches.every(r=>pf===null || score(r.points_for)===null || score(r.points_for)===pf)
-    const pa=aligned && paValues.length===1 ? paValues[0] : null
-    return {...s,leagueID,pf,pa,diff:pf!==null && pa!==null ? pf-pa : null}
+    const pa=!unscored && s.format!=='points' && aligned && paValues.length===1 ? paValues[0] : null
+    return {...s,leagueID,categoryRecord:null,...categoryEvidence(s,sourceRows),pf,pa,diff:pf!==null && pa!==null ? pf-pa : null}
   }).sort(newest)
   return {seasons,leagues:room.leagues,summary:room.summary,coverage:room.coverage,
     calculated:room.calculated_at,sports:unique(seasons.map(s=>sportName(s.sport))).sort(),
@@ -105,7 +126,7 @@ export function seasonRecords(view) {
   const list=[]
   for(const [metric,name] of [['pf','points for'],['pa','points against'],['diff','point differential']]) {
     for(const high of [true,false]) {
-      const items=view.completed.filter(s=>s[metric]!==null)
+      const items=view.rows.filter(s=>(s.complete===true||s.recovered===true)&&s[metric]!==null)
         .sort((a,b)=>(high?-1:1)*(a[metric]-b[metric])||newest(a,b))
         .map(s=>({value:s[metric]/100,evidence:[s]}))
       if(items.length)list.push({key:metric+(high?'Max':'Min'),title:(high?'Highest ':'Lowest ')+name,

@@ -1,11 +1,12 @@
 import {node,box,p,sub,stat,pick} from './components.js'
-import {table,note,select,buttons} from './playoffs.js'
-import {mark,num,pct,ordinal} from './records.js?v=league1'
+import {table,note,select,buttons,openRace,verifiedSeason,raceSeason,raceRequirement} from './playoffs.js?v=intel3'
+import {mark,num,pct,ordinal} from './records.js?v=sports1'
 import {offerForm,showWrap} from './stories.js'
 
 const tools=[
  ['standings','Standings'],['stories','Storylines'],['vs','VS rivalries'],
- ['pickups','Just Wait On It'],['trade','Trade What If'],['wrap','Season Wrap'],['baseball','Baseball 2027']
+ ['pickups','Just Wait On It'],['odds','Playoff odds'],['swap','Schedule swap'],['cup','Redemption Cup'],
+ ['trade','Trade What If'],['wrap','Season Wrap'],['baseball','Baseball 2027']
 ]
 const button=(text,click)=>{
   const b=node('button','action',text)
@@ -58,8 +59,9 @@ export function baseball(d){
   return el
 }
 const sample=s=>s?.leagues>0?pct(s.rostered/s.leagues)+' · '+s.rostered+'/'+s.leagues:'—'
-function pickups(d){
+function pickups(d,sport){
   const el=box('intel',sub('Your first recorded pickups through Week '+d.through+'. Roster percentages show the sampled leagues at each move. A dash means the sample is unavailable.'))
+  if(sport==='basketball')el.append(sub('Sleeper reports individual player scores here. They can differ from the games counted in your matchup.'))
   if(d.missing_weeks?.length||d.missing_weeks>0)el.append(p('alert','Some transaction weeks are missing. Only supported first pickups are included.'))
   let held=true,low=false
   const list=box('intel')
@@ -132,12 +134,28 @@ function rivals(rows,v,read,render){
 export function openIntel(host,v,state,read){
   const pref=state.intel??={tool:'standings'}
   const menu=box('toolbox'),area=box('intel')
-  let generation=0
+  let generation=0,cupSeason=null
+  // Never carry eligibility across a change of sport, league, or account.
+  if(pref.tool==='cup')pref.tool='standings'
   host.append(menu,area)
-  for(const [key,title] of tools){
+  function addTool(key,title){
     const b=button(title,()=>{pref.tool=key;draw()})
     b.dataset.tool=key
-    menu.append(b)
+    if(key==='cup')menu.querySelector('[data-tool=swap]').after(b)
+    else menu.append(b)
+    return b
+  }
+  for(const [key,title] of tools)if(key!=='cup')addTool(key,title)
+  function checkCup(season){
+    if(cupSeason===season)return
+    cupSeason=season
+    menu.querySelector('[data-tool=cup]')?.remove()
+    if(!season||!raceSeason(season)||season.playoff_appearance===true)return
+    read({league_id:season.leagueID,cup_eligibility:true}).then(result=>{
+      if(result?.eligible===true&&cupSeason===season&&host.isConnected){
+        addTool('cup','Redemption Cup').setAttribute('aria-pressed','false')
+      }
+    }).catch(()=>{}) // Missing evidence leaves the optional entry hidden.
   }
   function draw(){
     const ticket=++generation,tool=pref.tool
@@ -147,19 +165,40 @@ export function openIntel(host,v,state,read){
     const safeRead=(...args)=>current()?read(...args):Promise.resolve(null)
     area.replaceChildren()
     const title=tools.find(([k])=>k===tool)[1]
-    area.append(node('h4','',title))
-    const candidates=v.rows.filter(r=>tool==='wrap'?r.complete:r.provider==='sleeper'&&r.verification==='verified'&&
-      (r.sport==='football'||r.sport==='basketball'&&['standings','stories'].includes(tool)))
-    let season=candidates.find(r=>r.id===pref.id)??candidates[0]
+    if(tool!=='cup'&&tool!=='swap')area.append(node('h4','',title))
+    const race=['odds','swap','cup'].includes(tool)
+    const candidates=v.rows.filter(r=>{
+      if(tool==='wrap')return r.complete
+      if(race)return raceSeason(r)
+      if(tool==='pickups')return verifiedSeason(r)
+      return verifiedSeason(r)&&(r.sport==='football'||r.sport==='basketball'&&['standings','stories'].includes(tool))
+    })
+    const season=candidates.find(r=>r.id===pref.id)??candidates[0]
     if(!['vs','baseball'].includes(tool)){
+      checkCup(season??v.rows.find(r=>r.id===pref.id)??v.rows.find(raceSeason))
       if(!season){
-        area.append(sub(tool==='wrap'?'Season Wrap needs a completed season.':'Choose a sport and league with a verified Sleeper '+(['trade','pickups'].includes(tool)?'football ':'')+'season.'))
+        area.append(sub(race?raceRequirement:tool==='pickups'?'Just Wait On It needs a verified Sleeper season with weekly pickups, drops and rosters. Saved standings don’t include those moves.':
+          tool==='wrap'?'Season Wrap needs a completed season.':'Choose a sport and league with a verified Sleeper '+(tool==='trade'?'football ':'')+'season.'))
         return
       }
-      const sel=select('League season',candidates.map(r=>[r.id,r.year+' · '+r.league_name]),season.id,id=>{pref.id=id;draw()})
+      pref.id=season.id
+      const sel=select('League season',candidates.map(r=>[r.id,r.year+' · '+r.league_name]),season.id,id=>{
+        pref.id=id
+        if(tool==='cup')pref.tool='odds'
+        draw()
+      })
       area.append(box('filters raceFilters',sel))
     }
     area.append(out)
+    if(race){
+      openRace(out,{rows:[season]}, {},safeRead,tool,()=>{
+        if(!current())return
+        menu.querySelector('[data-tool=cup]')?.remove()
+        pref.tool='odds'
+        draw()
+      })
+      return
+    }
     const failure=e=>{
       if(!current())return
       if(e.status===403&&(tool==='vs'||(tool==='standings'&&e.message.includes('require Pro')))){
@@ -188,7 +227,7 @@ export function openIntel(host,v,state,read){
         }else if(tool==='pickups'){
           const result=await safeRead({first_pickups:{record_id:season.id,show_teams:true,ownership_sample:true}},'my-locker-v2')
           if(!result||!current())return
-          contents=pickups(result)
+          contents=pickups(result,season.sport)
         }else{
           const request=body=>safeRead({...body,record_id:tool==='baseball'?undefined:season.id},'locker-league')
           const data=await request({action:tool})

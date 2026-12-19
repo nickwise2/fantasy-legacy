@@ -1,3 +1,4 @@
+import {sportsPreview} from './sports.js'
 import {node,box,sub} from './components.js'
 
 const $=id=>document.getElementById(id)
@@ -33,6 +34,18 @@ function problem(e){
 // One instance per loaded account. Proofs never go into a URL, browser storage, or analytics.
 export function connections({read,refresh,empty}){
   const toggle=$('connections'),panel=$('connectPanel'),steps=$('connectSteps'),message=$('connectionMessage')
+  const sports=$('previewSports'),preview=$('sportsPanel')
+  let closePreview
+  function previewOpen(visible){
+    closePreview?.()
+    preview.hidden=!visible
+    sports.setAttribute('aria-expanded',String(visible))
+    closePreview=visible?sportsPreview(preview,read):null
+  }
+  sports.onclick=()=>{
+    if(preview.hidden)open(false)
+    previewOpen(preview.hidden)
+  }
   const controller=new AbortController()
   let busy=false,proof=null,checkingRestore=false,expires=0,waitUntil=0,timer,accounts=null
   const active=()=>!controller.signal.aborted
@@ -44,7 +57,7 @@ export function connections({read,refresh,empty}){
   function guard(){
     if(!active())return
     for(const input of steps.querySelectorAll('input,button'))input.disabled=busy
-    toggle.disabled=busy||!!proof
+    sports.disabled=toggle.disabled=busy||!!proof
     $('refresh').disabled=$('checkPlan').disabled=busy||!!proof
     if(!proof||checkingRestore)return
     const seconds=Math.max(0,Math.ceil((expires-Date.now())/1000))
@@ -161,6 +174,7 @@ export function connections({read,refresh,empty}){
       copyRow(original,'original name'),reset)
   }
   function open(visible){
+    if(visible)previewOpen(false)
     panel.hidden=!visible
     toggle.setAttribute('aria-expanded',String(visible))
     if(visible&&accounts===null){
@@ -179,8 +193,9 @@ export function connections({read,refresh,empty}){
     clearInterval(timer)
     window.removeEventListener('beforeunload',warn)
     proof=null
-    toggle.onclick=null
-    toggle.disabled=$('refresh').disabled=$('checkPlan').disabled=false
+    previewOpen(false)
+    sports.onclick=toggle.onclick=null
+    sports.disabled=toggle.disabled=$('refresh').disabled=$('checkPlan').disabled=false
     open(false)
     steps.replaceChildren()
     show()

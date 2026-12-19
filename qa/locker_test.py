@@ -27,9 +27,25 @@ def sample():
         ('season_win_streak',6,2,7),('season_ppg',1536.8/13,None,None),('game_score',171.2,3,3),('win_margin',42,7,7),('season_rate',10/13,None,None),('cross_season_win_streak',8,12,6)]]
     return dict(version='career-honors-v1',playoff_covered=2,playoff_rounds=[dict(record_id='r1',year=2023,round=2)],trophy_room=dict(version='trophy-room-v1',summary=summary,personal_bests=facts,seasons=rows,leagues=leagues,coverage=dict(weekly_available=True))),extras
 
+def sports_sample():
+    # Synthetic saved seasons. Public previews never become career evidence.
+    rows=[dict(id='test-baseball',year=2025,league_key='b',provider='fantrax',sport='MLB',format='categories',
+               team_name='Westside Sluggers',league_name='Diamond League',regular_rank=3,league_size=12,
+               complete=True,finish=None,wins=None,losses=None,ties=None,points=None),
+          dict(id='test-hockey',year=2025,league_key='h',provider='fleaflicker',sport='NHL',format='head_to_head',
+               team_name='Hudson Ice',league_name='Frozen Four',regular_rank=2,league_size=10,
+               complete=True,finish=None,wins=13,losses=6,ties=1,points=1892.5)]
+    leagues=[dict(id=r['league_key'],provider=r['provider'],name=r['league_name'],sport=s) for r,s in zip(rows,['baseball','hockey'])]
+    extras=[dict(id=r['id'],provider=r['provider'],sport=l['sport'],season=r['year'],season_complete=True,
+                 scoring_format=r['format'],points_for=r['points'],points_against=1723.25 if r['points'] else None)
+            for r,l in zip(rows,leagues)]
+    extras[0]['career_record_format_evidence']=dict(evidence_version='format-evidence-v1',category_wins=94,category_losses=57,category_ties=9)
+    summary=dict(history_start=2025,wins=13,losses=6,ties=1,games=20,league_count=2,season_count=2,year_count=1,championships=0,win_rate=.675)
+    return dict(version='career-honors-v1',trophy_room=dict(version='trophy-room-v1',summary=summary,seasons=rows,leagues=leagues)),extras
+
 def run(browser,engine):
     payload,extras=sample()
-    errors=[];calls=[];fail=set();pending=[]
+    errors=[];calls=[];fail=set();pending=[];delayed_index=[]
     owner=uid
     p=browser.new_page(reduced_motion='reduce')
     p.set_default_timeout(4200)
@@ -54,6 +70,22 @@ def run(browser,engine):
             return answer(dict(access_token='qa-synthetic',refresh_token='qa-only',expires_in=3600,expires_at=int(time.time())+3600,token_type='bearer',user=dict(id=owner,email='qa@example.invalid',aud='authenticated',user_metadata={},app_metadata={})))
         if req.headers.get('authorization')!='Bearer qa-synthetic':errors.append('missing session');return answer({},401)
         if path.startswith('/auth/v1/logout?scope=local'):return answer({})
+        if path=='/functions/v1/my-locker-v2' and 'sport_index' in req.post_data_json:
+            assert req.method=='POST' and req.post_data_json==dict(sport_index=True)
+            if 'index-error' in fail:return answer({},503)
+            if 'index-wait' in fail:
+                delayed_index.append(r)
+                return
+            if 'sports' in fail:return answer(dict(sport_indices=[]))
+            factors=[dict(id=k,score=s,weight=w,seasons=2) for k,s,w in [
+                ('win_rate',68,40),('finish',88,35),('playoffs',100,15),('consistency',100,10)]]
+            index=dict(version='fantasy-index-sport-v2',sport='football',rating=1575,eligible_records=2,
+                       excluded_records=0,distinct_years=2,status='provisional',factors=factors,
+                       comparison=dict(status='ready',sport='football',scope='sport',
+                            methodology_version='fantasy-index-sport-v2',percentile_version='fantasy-index-percentile-v1',
+                            source_cutoff=datetime.datetime.now(datetime.timezone.utc).isoformat(),top_percent=12,population_size=500,minimum_population=500))
+            return answer(dict(rating=1999,sport_indices=[index,dict(index,sport='basketball',rating=None,
+                               eligible_records=0,excluded_records=1,distinct_years=0,factors=[],status='insufficient_verified_history')]))
         if path=='/functions/v1/career-honors':
             assert req.post_data=='{}'
             if 'wait' in fail:
@@ -66,10 +98,52 @@ def run(browser,engine):
             return answer([dict(id=owner,username='sundaymanager' if owner==uid else 'newmanager',display_name='Test Manager')])
         if path.startswith('/rest/v1/career_records?') and '&profile_id=eq.'+owner in path:
             if 'pa' in fail:return answer({},502)
+            if 'sports' in fail:
+                assert 'career_record_format_evidence' in path and 'format_subtype' in path and 'opponent_wins' in path
             return answer(extras)
+        if path.startswith('/rest/v1/personal_season_archive?'):
+            fields=urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+            assert req.method=='GET' and fields['profile_id']==['eq.'+owner]
+            assert {'profile_id','source_league_id','league_series_id','regular_complete','bracket_scores'}<=set(fields['select'][0].split(','))
+            assert '*' not in path and 'source_team_id' not in path
+            if 'archive-error' in fail:return answer({},503)
+            if 'archive-delay' in fail:
+                pending.append(r)
+                return
+            if 'archive' not in fail:return answer([])
+            base=dict(profile_id=owner,sport='football',provider='yahoo',team_name='The <b>Runners</b>',
+                      league_name='Old Arena',source_league_name='Archive West',season=2018,
+                      evidence_type='participation',source_summary='Team mail',wins=77,losses=0,ties=0,final_rank=1)
+            if 'credit' in fail:
+                title=dict(base,id='private-a',league_series_id='series',source_league_id='102',
+                           season=2016,evidence_type='final_standings',regular_complete=True,league_size=12,
+                           bracket_seed=3,through_week=2,wins=1,losses=1,points_for=202.75,points_against=212,
+                           weekly_scores=[dict(week=1,points_for=105.5,points_against=100),
+                                          dict(week=2,points_for=97.25,points_against=112)],
+                           bracket_scores=[dict(week=3,round='championship',points_for=350.5,points_against=90)])
+                active=dict(title,id='private-b',source_league_id='103',season=2026,evidence_type='weekly_recaps',
+                            final_rank=None,bracket_scores=[],bracket_seed=12)
+                return answer([base,title,active,dict(title,profile_id='other',league_name='Wrong profile',season=2012)])
+            return answer([base,dict(base,profile_id='another',league_name='Wrong profile'),
+                           dict(base,season=2022,provider='nfl',league_name='Past Field',evidence_type='weekly_recaps',
+                                through_week=2,wins=1,losses=1,points_for=202.75,points_against=212,
+                                weekly_scores=[dict(week=1,points_for=105.5,points_against=100),
+                                               dict(week=2,points_for=97.25,points_against=112)]),
+                           dict(base,season=2017,league_name='East',evidence_type='final_standings',wins=10,losses=3)])
         if path.startswith('/rest/v1/platform_accounts?'):
             assert 'profile_id=eq.'+owner in path and 'ownership_status=eq.verified' in path
             return answer([dict(id='linked',external_username='Roster',ownership_status='verified')] if 'linked' in fail else [])
+        if path=='/functions/v1/import-fantrax-v2':
+            assert req.post_data_json==dict(action='lookup',league='abc012345678',sport='baseball')
+            html='html' in fail
+            return answer(dict(league_id='abc012345678',token='test-secret',league_name='Big <League>' if html else 'Diamond League',sport='baseball',
+                               inferred_sport='baseball',season=2025,teams=[dict(name='<b>Club</b>' if html else 'Westside Sluggers'),dict(name='Harbor Hawks')]))
+        if path=='/functions/v1/import-fleaflicker-v2':
+            year=datetime.datetime.now(datetime.timezone.utc).year
+            assert req.post_data_json==dict(action='lookup',sport='hockey',locator='32456',earliest_season=year-5)
+            if 'no league' in fail:return answer(dict(error='private service error'),400)
+            return answer(dict(token='test-secret',lookup_sport='hockey',matched_season=year-2,sports=['hockey'],
+                               league_count=2,sample_leagues=['Winter League','Ice'*60 if 'long name' in fail else 'Atlantic Hockey Club']))
         if path=='/functions/v1/import-sleeper-v2':
             q=req.post_data_json
             if q['action']=='sync':
@@ -129,6 +203,7 @@ def run(browser,engine):
                 assert button['height']>=44 and button['y']+button['height']<=(568 if width==320 else 650),(engine,label,width,button)
             if (engine,width) in [('webkit',375),('chrome',1440)]:
                 p.screenshot(path=out/(label+engine+'.png'),full_page=True)
+                if label=='index':p.locator('.sportIndex').screenshot(path=out/('index-card-'+engine+'.png'))
         scan()
     def login():
         p.fill('#email','qa@example.invalid')
@@ -138,6 +213,7 @@ def run(browser,engine):
     p.goto(url+'?sample=1&sport=Basketball&via=sleeper-basketball')
     p.wait_for_selector('#demoBar')
     assert '27–13–0' in p.inner_text('#stats')
+    assert not p.is_visible('#previewSports')
     assert not p.is_visible('#share') and not p.is_visible('#connections') and not p.is_visible('#plan')
     assert not p.is_visible('[data-page=intel]') and not p.is_visible('[data-page=playoffs]')
     p.click('#reset')
@@ -179,7 +255,204 @@ def run(browser,engine):
     fail.clear();login();p.wait_for_selector('#dashboard')
     assert '21–10–1' in p.inner_text('#stats')
     assert p.evaluate('localStorage.length+sessionStorage.length')==0
+    p.wait_for_selector('.sportIndex .indexNumber')
+    assert p.inner_text('.indexNumber')=='4,251' and 'Top 12%' not in p.inner_text('.sportIndex')
+    assert p.input_value('.sportIndex select')=='Football'
     layouts('career')
+    p.click('.indexDetails summary')
+    assert p.locator('.indexFactor').count()==4 and '500 eligible managers' in p.inner_text('.indexDetails')
+    layouts('index')
+    p.select_option('.sportIndex select','Basketball')
+    assert 'basketball rating needs verified' in p.inner_text('.sportIndex') and not p.locator('.indexNumber').count()
+    assert p.input_value('#sport')==''
+    p.select_option('#sport','Football')
+    assert p.inner_text('.indexSport')=='Football' and p.inner_text('.indexNumber')=='4,251'
+    p.select_option('#league','a')
+    p.select_option('#year','2022')
+    assert '2 verified league seasons' in p.inner_text('.sportIndex')
+    assert calls.count('/functions/v1/my-locker-v2')==1
+    p.click('#reset')
+    fail.add('index-error')
+    p.click('#refresh')
+    p.wait_for_selector('.indexContent')
+    p.get_by_text('FantasyIndex couldn’t load.',exact=False).wait_for()
+    assert '21–10–1' in p.inner_text('#stats')
+    fail.clear()
+    assert not p.locator('#recovered').count()
+    canonical=(p.inner_text('#stats'),p.text_content('#shareText'))
+    fail.add('archive')
+    p.click('#refresh')
+    p.wait_for_selector('#recovered')
+    assert p.locator('#recovered details').count()==3
+    assert 'Wrong profile' not in p.content() and not p.locator('#recovered strong b').count()
+    assert canonical==(p.inner_text('#stats'),p.text_content('#shareText'))
+    assert 'Past Field' not in p.text_content('#socialTools')
+    assert '2018' not in p.text_content('#year')
+    p.locator('#recovered summary').first.click()
+    assert 'Through Week 2' in p.inner_text('#recovered') and '1–1–0' in p.inner_text('#recovered')
+    assert 'The <b>Runners</b>' in p.inner_text('#recovered')
+    assert '97.25' in p.inner_text('#recovered') and '1st' not in p.inner_text('#recovered')
+    assert '77–0–0' not in p.text_content('#recovered')
+    layouts('recovered')
+    p.click('[data-page=seasons]')
+    p.locator('#recovered summary').last.click()
+    assert '1st' in p.inner_text('#recovered')
+    p.select_option('#year','2022')
+    assert p.locator('#recovered details').count()==1
+    p.click('#reset')
+    p.select_option('#sport','Basketball')
+    assert not p.locator('#recovered').count()
+    p.click('#reset')
+    p.click('[data-page=career]')
+    assert p.evaluate('localStorage.length+sessionStorage.length')==0
+    fail.add('credit')
+    p.click('#refresh')
+    p.wait_for_selector('#recovered')
+    assert '23–12–1' in p.inner_text('#stats') and '2 recovered seasons' in p.inner_text('#notice')
+    assert 'Wrong profile' not in p.content() and 'History since 2016' in p.inner_text('#detail')
+    assert canonical[1]==p.text_content('#shareText') and 'Old Arena' not in p.text_content('#socialTools')
+    assert '2016' in p.text_content('#year') and '2018' not in p.text_content('#year')
+    p.locator('#recovered summary').last.click()
+    assert '350.5' in p.inner_text('#recovered') and 'Championship' in p.inner_text('#recovered')
+    layouts('credited')
+    p.click('[data-page=champions]')
+    assert p.locator('.title').count()==2 and 'Recovered' in p.inner_text('#content')
+    assert not p.locator('.title b').count()
+    p.select_option('#league','private:football:series')
+    assert '2–2–0' in p.inner_text('#stats') and p.locator('.title').count()==1
+    assert 'Old Arena' in p.inner_text('.title') and '2026' not in p.inner_text('.title')
+    assert not p.is_visible('#socialTools') and not p.text_content('#shareText')
+    p.click('[data-page=records]')
+    assert '202.75' in p.inner_text('[data-record=pfMax]') and '2 tied' in p.inner_text('[data-record=pfMax]')
+    assert '350.5' not in p.inner_text('#content')
+    assert '101.38 PPG' in p.inner_text('[data-record=season_ppg]')
+    assert '1 win' in p.inner_text('[data-record=season_wins]') and '50%' in p.inner_text('[data-record=season_rate]')
+    assert not p.locator('[data-record=season_win_streak]').count()
+    p.select_option('#year','2026')
+    assert '1–1–0' in p.inner_text('#stats') and '202.75' in p.inner_text('[data-record=pfMax]')
+    p.click('[data-page=career]')
+    assert not p.is_visible('#socialTools') and not p.text_content('#shareText')
+    assert 'Final pending' in p.inner_text('#content')
+    p.click('#out')
+    assert 'Past Field' not in p.content() and 'Old Arena' not in p.content()
+    fail.clear();fail.add('archive-error')
+    with p.expect_response(lambda response:'/personal_season_archive?' in response.url):
+        login()
+    p.wait_for_selector('#stats')
+    assert not p.locator('#recovered').count() and canonical==(p.inner_text('#stats'),p.text_content('#shareText'))
+    fail.clear();fail.update({'archive-delay','index-wait'})
+    p.click('#refresh')
+    p.wait_for_selector('#stats')
+    for _ in range(100):
+        if pending and delayed_index:break
+        p.wait_for_timeout(15)
+    assert pending and delayed_index
+    assert 'Checking your rating' in p.inner_text('.sportIndex')
+    p.click('#out')
+    owner='01234567-89ab-4def-8000-000000000002'
+    fail.clear();login();p.wait_for_selector('#dashboard')
+    pending.pop().fulfill(status=200,content_type='application/json',headers={'access-control-allow-origin':'*'},body=json.dumps([
+        dict(profile_id=uid,sport='football',provider='nfl',team_name='Old',league_name='Private Team',season=2015,evidence_type='participation')]))
+    delayed_index.pop().fulfill(status=200,content_type='application/json',headers={'access-control-allow-origin':'*'},body='{"sport_indices":[]}')
+    p.wait_for_selector('.indexNumber')
+    assert p.inner_text('.indexNumber')=='4,251'
+    p.click('[data-page=seasons]')
+    assert 'Private Team' not in p.content() and 'newmanager' in p.inner_text('#handle')
+    p.click('#out')
+    owner=uid
+    login();p.wait_for_selector('#dashboard')
+    fail.add('sports')
+    payload,extras=sports_sample()
+    p.click('#refresh')
+    p.wait_for_selector('#sport option[value=Baseball]',state='attached')
+    p.click('[data-page=career]')
+    p.select_option('.sportIndex select','Hockey')
+    assert 'hockey rating needs verified' in p.inner_text('.sportIndex')
+    p.select_option('.sportIndex select','Baseball')
+    assert 'baseball rating needs verified' in p.inner_text('.sportIndex')
+    assert '13–6–1' in p.inner_text('#stats')
+    p.click('[data-page=seasons]')
+    p.set_viewport_size(dict(width=390,height=844))
+    p.select_option('#sport','Baseball')
+    p.click('.season summary')
+    assert '94–57–9' in p.inner_text('#stats') and '3rd' in p.inner_text('#stats')
+    assert 'Head-to-head' not in p.inner_text('#content') and 'Points for' not in p.inner_text('#content')
+    assert 'Category W–L–T' in p.inner_text('.breakdown') and '94–57–9' in p.inner_text('.breakdown')
+    assert not p.is_visible('#share')
+    p.locator('.filters').evaluate('el=>el.scrollIntoView()')
+    p.screenshot(path=out/('baseball-categories-'+engine+'.png'))
+    extras[0]['career_record_format_evidence']=dict(evidence_version='format-evidence-v1',format_subtype='most_categories',
+        opponent_wins=12,opponent_losses=7,opponent_ties=1)
+    p.click('#refresh')
+    p.get_by_text('Most categories',exact=True).first.wait_for()
+    p.click('.season summary')
+    assert 'Matchup W–L–T' in p.inner_text('.breakdown') and '12–7–1' in p.inner_text('.breakdown')
+    assert not any(s in p.inner_text('#content') for s in ['Category W–L–T','Points for','Points against','Differential'])
+    assert '12–7–1' in p.inner_text('#stats') and not p.is_visible('#share')
+    p.locator('.filters').evaluate('el=>el.scrollIntoView()')
+    p.screenshot(path=out/('baseball-most-categories-'+engine+'.png'))
+    p.click('#reset')
+    assert '13–6–1' in p.inner_text('#stats') and '67.5%' in p.inner_text('#stats')
+    p.select_option('#sport','Hockey')
+    p.click('.season summary')
+    assert '13–6–1' in p.inner_text('#stats') and '67.5%' in p.inner_text('#stats')
+    assert '1,892.5' in p.inner_text('.breakdown') and '+169.25' in p.inner_text('.breakdown')
+    assert 'Diamond League' not in p.inner_text('#content')
+    p.locator('.filters').evaluate('el=>el.scrollIntoView()')
+    p.screenshot(path=out/('hockey-h2h-'+engine+'.png'))
+    p.click('[data-page=records]')
+    assert '+169.25' in p.inner_text('[data-record=diffMax]')
+    p.select_option('#sport','Baseball')
+    assert not p.is_visible('[data-record=pfMax]')
+    p.click('[data-page=career]')
+    p.click('#reset')
+    payload,extras=sample()
+    fail.clear()
+    p.click('#refresh')
+    p.wait_for_selector('#sport option[value=Football]',state='attached')
+    p.click('#previewSports')
+    p.set_viewport_size(dict(width=390,height=844))
+    p.fill('#previewLookup','https://other.example/fantasy/league/abc012345678')
+    p.click('#sportsPanel .primary')
+    p.wait_for_selector('#sportsPanel .alert')
+    assert '/functions/v1/import-fantrax-v2' not in calls
+    fail.add('html')
+    p.fill('#previewLookup','https://www.fantrax.com/newui/fantasy/league/abc012345678/home?code=discard')
+    p.click('#sportsPanel .primary')
+    p.wait_for_selector('#sportsPanel li')
+    assert 'Big <League>' in p.inner_text('#sportsPanel') and '<b>Club</b>' in p.inner_text('#sportsPanel')
+    assert 'test-secret' not in p.content()
+    fail.clear()
+    p.fill('#previewLookup','abc012345678')
+    p.click('#sportsPanel .primary')
+    p.wait_for_selector('#sportsPanel li')
+    p.locator('#sportsPanel').evaluate('el=>el.scrollIntoView()')
+    p.screenshot(path=out/('baseball-preview-'+engine+'.png'))
+    p.select_option('#previewSport','hockey')
+    assert 'Big <League>' not in p.inner_text('#sportsPanel')
+    p.select_option('#previewProvider','fleaflicker')
+    assert not p.input_value('#previewLookup')
+    p.fill('#previewLookup','32456')
+    fail.add('no league')
+    p.click('#sportsPanel .primary')
+    p.wait_for_selector('#sportsPanel .alert')
+    assert 'private service error' not in p.content()
+    fail.clear()
+    p.click('#sportsPanel .primary')
+    p.wait_for_selector('#sportsPanel li')
+    assert 'Winter League' in p.inner_text('#sportsPanel') and 'Hockey · 2 leagues' in p.inner_text('#sportsPanel')
+    assert 'test-secret' not in p.content() and '32456' not in p.url
+    assert 'Hockey' not in p.inner_text('#sport') and '21–10–1' in p.inner_text('#stats')
+    p.locator('#sportsPanel').evaluate('el=>el.scrollIntoView()')
+    p.screenshot(path=out/('hockey-preview-'+engine+'.png'))
+    fail.add('long name')
+    p.click('#sportsPanel .primary')
+    p.wait_for_selector('#sportsPanel li')
+    layouts('sportsPreview')
+    fail.clear()
+    p.click('#previewSports')
+    assert not p.text_content('#sportsPanel')
+    assert p.evaluate('localStorage.length+sessionStorage.length')==0
     p.click('#share summary');p.click('#copySummary')
     assert '21–10–1' in p.inner_text('#shareText')
     assert p.evaluate('window.copied')==[p.inner_text('#shareText')]
@@ -332,6 +605,7 @@ def run(browser,engine):
     fail.clear()
     p.click('#connectSteps .primary')
     p.wait_for_selector('#verifyName')
+    assert p.is_disabled('#previewSports')
     p.locator('.codeRow button').first.click()
     assert p.evaluate('window.copied.at(-1)')=='CoacA2B3C4D5'
     assert p.is_disabled('#refresh')

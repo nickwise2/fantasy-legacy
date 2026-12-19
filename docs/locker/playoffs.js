@@ -1,5 +1,5 @@
 import {node,box,p,sub,section,stat,pick} from './components.js'
-import {num,ordinal,mark,sportName} from './records.js?v=league1'
+import {num,ordinal,mark,sportName} from './records.js?v=sports1'
 
 const chance=v=>!Number.isFinite(v)?'—':v<0.1?'<0.1%':v>99.9?'>99.9%':v.toFixed(1)+'%'
 const score=v=>v.toLocaleString('en-US',{maximumFractionDigits:6})
@@ -114,8 +114,68 @@ function trend(r){
   }
   return chart
 }
+function nearMiss(r,owner,league){
+  if(r.issue||r.completed!==r.end||r.through!==r.end||!owner.nearMiss)return
+  const panel=box('paths finishCard',p('kicker','Regular season final'))
+  if(owner.nearMiss.status==='unavailable'){
+    panel.append(sub('Replays need matching standings and a complete playoff bracket.'))
+    return panel
+  }
+  const whole=league&&r.pro===true
+  if(!whole&&owner.nearMiss.status==='qualified'){
+    panel.append(node('h4','','You made the playoffs!'),sub('Your team is in the '+r.spots+'-team playoff field.'))
+    return panel
+  }
+  const rows=(whole?r.outlooks:[owner]).filter(o=>['out','close'].includes(o.nearMiss?.status))
+    .sort((a,b)=>(a.nearMiss.game?.added??Infinity)-(b.nearMiss.game?.added??Infinity)||a.id-b.id)
+  if(!rows.length)return
+  const title='Shoulda, Coulda, Woulda'
+  panel.append(node('h4','',title),sub(whole?'Closest to a playoff spot, one game at a time.':'How close were you to a playoff spot?'))
+  const text=[title,r.league+' · '+r.season]
+  const pts=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6})
+  for(const o of rows){
+    const game=o.nearMiss.game
+    const who=node('strong','',o.name+(whole&&o.id===r.ownerID?' · You':''))
+    if(!game){
+      panel.append(box('finishRow',who,sub('No single loss or tie could have changed this finish.')))
+      text.push(o.name+' · One game couldn’t do it')
+      continue
+    }
+    const g=game
+    const rival=r.teams.find(t=>t.id===g.opponentID)?.name||'Team '+g.opponentID
+    const match='Week '+g.week+' vs '+rival
+    const seed=g.bestSeed===g.worstSeed?'Seed #'+g.bestSeed:'Seeds #'+g.bestSeed+'–#'+g.worstSeed
+    const points='+'+pts(g.added)+' pts'
+    const head=box('finishLine',who,node('b','',points))
+    const detail=box('finishDetail',p('','Final  '+pts(g.score)+' – '+pts(g.against)+' · '+mark(o.record)),
+      p('',(g.after===g.against?'Tie  ':'Win  ')+pts(g.after)+' – '+pts(g.against)+' · '+mark(g.record)),node('strong','',seed+' in the replay'))
+    const caption=box('finishRow',head,sub(match))
+    if(g.extra)caption.append(p('finishExtra','A narrow win still falls short'))
+    if(whole)panel.append(node('details','finishOpen',node('summary','',caption),detail))
+    else panel.append(caption,detail)
+    text.push(o.name+' · '+points+' · '+match+' → '+seed+(g.extra?' (needed the tiebreak too)':''))
+  }
+  text.push('Each replay changes one score independently. Standard seeding.','FantasyLocker')
+  const copy=node('button','action',whole?'Copy league recap':'Copy my replay')
+  copy.type='button'
+  const result=p('sub','')
+  result.setAttribute('role','status')
+  copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(text.join('\n'));result.textContent='Copied ✓'}
+    catch{result.textContent=text.join('\n')}
+  }
+  panel.append(sub('Only one score changes per replay. We recheck the record, points for and points against under standard seeding.'+(r.median?' Median results are recalculated too.':'')),
+    box('utility',copy,result))
+  return panel
+}
+const standingsOnly=r=>r.model==='standings-coinflip-v1'
 function odds(r,owner,league){
   const el=box('racePanel')
+  const estimated=standingsOnly(r)
+  if(estimated)el.append(box('paths',p('kicker','Standings-based estimate'),
+    sub('Each remaining matchup is a 50/50 chance. Current points for and against stay fixed for tiebreakers. Weekly scores couldn’t be reconciled, so earlier projections and replays are unavailable.')))
+  const recap=!estimated&&nearMiss(r,owner,league)
+  if(recap)el.append(recap)
   if(r.issue)el.append(p('alert',r.issue))
   const rule=r.median?'Includes league median games':'Head-to-head record'
   if(league){
@@ -128,22 +188,28 @@ function odds(r,owner,league){
       if(path)el.append(note(o.name+' · Week '+o.scenario.week+' scenarios',path))
     }
   }else{
-    const delta=Number.isFinite(r.change)?(r.change>0?'+':'')+num(r.change)+' percentage points from Week '+(r.through-1):'No earlier estimate'
+    const delta=estimated?'Based on current standings':Number.isFinite(r.change)?(r.change>0?'+':'')+num(r.change)+' percentage points from Week '+(r.through-1):'No earlier estimate'
     el.append(box('raceHero',
       box('',p('kicker',r.through===r.end?'Final seed estimate':'Playoff odds'),node('strong','',chance(owner.chance)),sub(delta)),
       box('',node('h4','',owner.name),p('teamRecord',mark(owner.record)),sub(rule+' · '+(r.spots==null?'Playoff field unavailable':pick(r.spots,'playoff spot'))))))
     const path=paths(r,owner)
     if(path)el.append(path)
-    else if(!r.issue)el.append(sub(r.through===r.end?'The regular season has ended. Choose an earlier week to revisit scenarios.':'Scenarios begin with Week 7, after Week 6 is final.'))
+    else if(!r.issue&&!estimated)el.append(sub(r.through===r.end?'The regular season has ended. Choose an earlier week to revisit scenarios.':'Scenarios begin with Week 7, after Week 6 is final.'))
     if(owner.seeds.length)el.append(note('Seed probabilities',
       table('Your estimated regular-season finishes',['Seed','Probability'],owner.seeds.map((v,i)=>[ordinal(i+1),chance(v)]))))
-    if(r.timeline.length)el.append(note('Week-by-week playoff odds',trend(r)))
+    if(!estimated&&r.timeline.length)el.append(note('Week-by-week playoff odds',trend(r)))
+  }
+  if(estimated){
+    if(r.runs)el.append(sub(num(r.runs)+' simulations. These estimates don’t prove a clinch or elimination.'))
+    return el
   }
   el.append(note('How the odds work',sub('These estimates use completed scores and the remaining schedule. Earlier forecasts use the current settings and schedule.'),
     sub((r.runs?num(r.runs)+' simulations. ':'')+'Seeds follow record, then points for, then higher points against. Remaining ties are randomized. Commissioner overrides can change seeding. A percentage alone never proves a clinch or elimination.')))
   return el
 }
 function swaps(r,owner,league){
+  if(standingsOnly(r)||r.scheduleIssue)return box('racePanel',node('h4','','Schedule swap unavailable'),
+    sub(r.scheduleIssue||'Swaps need weekly scores that agree with the standings.'))
   const el=box('racePanel',node('h4','','Schedule swap'),
     sub('Use the same scores against a different schedule. Direct meetings stay head-to-head. Only comparable final weeks count. Byes, playoffs and median bonuses are excluded.'))
   if(league){
@@ -173,23 +239,61 @@ function swaps(r,owner,league){
   }
   return el
 }
-export function validateRace(r,season){
+const sports=['Football','Basketball','Baseball','Hockey','Soccer']
+export const verifiedSeason=s=>s.provider==='sleeper'&&s.verification==='verified'&&sports.includes(sportName(s.sport))
+export const raceSeason=s=>verifiedSeason(s)&&!!s.leagueID&&(!s.format||['head_to_head','median_head_to_head'].includes(s.format))
+export const raceRequirement='Playoff odds and Schedule swap need a verified Sleeper league with weekly head-to-head points and a scored schedule. Standings alone, category results and rotisserie totals can’t provide those matchups.'
+
+// Even after a positive menu check, recheck the full response for this team
+// and this week. A regular-season estimate is never proof of elimination.
+export function visibleCup(r){
+  const cup=r.cup
+  const status=r.outlooks.find(o=>o.id===r.ownerID)?.nearMiss?.status
+  // The standings-only model checks the actual bracket but cannot replay scores.
+  const outside=['out','close'].includes(status)||(standingsOnly(r)&&status==null)
+  if(!outside||r.issue||r.through!==r.end||r.completed!==r.end||cup?.eligible!==true||
+    !['pending','active','paused','final'].includes(cup.status)||cup.start!==r.end+1||
+    !Number.isInteger(cup.end)||cup.end<cup.start||!Number.isInteger(cup.participants)||cup.participants<2||
+    !Array.isArray(cup.rows)||!cup.rows.some(t=>t.id===r.ownerID))return null
+  return cup
+}
+function cupPanel(r,cup){
+  const mine=cup.rows.find(t=>t.id===r.ownerID)
+  const rank=t=>t.rank?(t.tied?'Tied ':'')+ordinal(t.rank):'—'
+  const period=cup.start===cup.end?'Week '+cup.start:'Weeks '+cup.start+'–'+cup.end
+  const panel=box('racePanel',p('kicker',cup.status==='final'?'Final standings':'Postseason challenge'),
+    node('h4','','Redemption Cup'),
+    sub(period+' · '+pick(cup.participants,'team')+' outside the playoffs. Highest total lineup points wins. Your career record stays the same.'))
+  if(cup.issue)panel.append(p('alert',cup.issue))
+  if(!cup.completed)panel.append(sub('Standings begin when all teams have a final score for Week '+cup.start+'.'))
+  else{
+    panel.append(box('raceHero',box('',p('kicker','Your place'),node('strong','',rank(mine))),
+      box('',node('h4','',mine.name),p('teamRecord',num(mine.total)+' pts'),sub('Through Week '+(cup.start+cup.completed-1)))))
+    if(r.pro)panel.append(table('Cup standings',['Rank','Team','Points'],cup.rows.map(t=>[rank(t),t.name,num(t.total)])))
+    panel.append(table('Your Cup scores',['Week','Points','Total','Rank'],mine.weeks.filter(w=>w.score!=null)
+      .map(w=>[w.week,num(w.score),num(w.total),rank(w)])))
+  }
+  if(!r.pro)panel.append(sub('Pro and Founding Members can compare all Cup teams.'))
+  return panel
+}
+export function validateRace(r,season,sport='football'){
   if(r?.version!=='playoff-race-v1'||r.season!==season||!Array.isArray(r.teams)||
     !Array.isArray(r.schedules)||!Array.isArray(r.outlooks)||!Array.isArray(r.timeline)||
-    !Number.isInteger(r.through)||r.through>r.completed||r.completed>r.end||r.end>18||r.start<1||
-    !r.outlooks.some(o=>o.id===r.ownerID)||!r.schedules.some(s=>s.teamID===r.ownerID))
+    ![r.through,r.completed,r.start,r.end].every(Number.isInteger)||r.start<1||r.start>r.end||
+    r.through<r.start-1||r.through>r.completed||r.completed>r.end||r.end>(sportName(sport)==='Football'?18:53)||
+    !r.outlooks.some(o=>o.id===r.ownerID)||
+    (standingsOnly(r)?r.through!==r.completed||r.schedules.length!==0:!r.schedules.some(s=>s.teamID===r.ownerID)))
     throw Error('Incomplete race response')
   if(r.pro!==true||r.membershipUnavailable){
-    return {...r,pro:false,outlooks:r.outlooks.filter(o=>o.id===r.ownerID),schedules:r.schedules.filter(s=>s.teamID===r.ownerID)}
+    const cup=Array.isArray(r.cup?.rows)?{...r.cup,rows:r.cup.rows.filter(t=>t.id===r.ownerID)}:null
+    return {...r,cup,pro:false,outlooks:r.outlooks.filter(o=>o.id===r.ownerID),schedules:r.schedules.filter(s=>s.teamID===r.ownerID)}
   }
   return r
 }
-export function openRace(host,v,state,read){
-  const eligible=v.rows.filter(s=>s.provider==='sleeper'&&s.sport==='football'&&s.leagueID&&s.verification==='verified')
+export function openRace(host,v,state,read,fixedTool=null,onCupUnavailable=null){
+  const eligible=v.rows.filter(raceSeason)
   if(!eligible.length){
-    host.append(p('empty',v.rows.some(s=>s.provider==='sleeper'&&s.sport==='football')?
-      'Playoff odds and Schedule swap need a verified Sleeper football season. Check Connected accounts on your iPhone, then refresh here.':
-      'Playoff odds, scenarios and Schedule swap currently cover verified Sleeper football leagues. Choose a football league or explore your playoff history below.'))
+    host.append(p('empty',raceRequirement))
     return
   }
   const pref=state.race??={mode:'odds',league:false}
@@ -206,17 +310,26 @@ export function openRace(host,v,state,read){
   let revision=0
   async function update(){
     const seq=++revision
-    control.replaceChildren(season)
+    control.replaceChildren(...(fixedTool?[]:[season]))
+    control.hidden=!!fixedTool
     const loading=p('empty','Checking final scores and schedules…')
     loading.setAttribute('role','status')
     panel.replaceChildren(loading)
     try{
-      const data=await read({league_id:selected.leagueID,...(pref.week==null?{}:{week:pref.week})})
+      const data=await read({league_id:selected.leagueID,...(pref.week==null?{}:{week:pref.week}),
+        ...(!fixedTool||fixedTool==='cup'?{include_cup:true}:{})})
       if(!data||seq!==revision||!host.isConnected)return
-      const r=validateRace(data,selected.year)
+      const r=validateRace(data,selected.year,selected.sport)
+      const cup=selected.playoff_appearance===true?null:visibleCup(r)
+      if(fixedTool==='cup'){
+        if(!cup){onCupUnavailable?.();return}
+        panel.replaceChildren(cupPanel(r,cup))
+        return
+      }
       const owner=r.outlooks.find(o=>o.id===r.ownerID)
       if(!r.pro)pref.league=false
-      if(r.completed>=r.start){
+      if(!standingsOnly(r)&&r.completed>=r.start){
+        control.hidden=false
         const weeks=Array.from({length:r.completed-r.start+1},(_,i)=>r.completed-i)
         control.append(select('Results through',weeks.map((w,i)=>[w,'Week '+w+(i?'':' · Latest')]),r.through,w=>{
           pref.week=Number(w)===r.completed?null:Number(w)
@@ -224,18 +337,21 @@ export function openRace(host,v,state,read){
         }))
       }
       function draw(){
-        const mode=buttons('Playoff tools',[['odds','Playoff odds'],['swap','Schedule swap']],pref.mode,k=>{pref.mode=k;draw()})
-        const toolbar=box('raceButtons',mode)
-        if(r.pro)toolbar.append(buttons('View',[[false,'My team'],[true,'League']],pref.league,k=>{pref.league=k;draw()}))
-        panel.replaceChildren(toolbar,pref.mode==='swap'?swaps(r,owner,pref.league):odds(r,owner,pref.league))
-        if(!r.pro)panel.append(sub(r.membershipUnavailable?'Membership could not be checked. Your personal view is available. Refresh to retry.':
-          'Pro and Founding Members can compare the entire league. Your own odds and schedule swaps are free.'))
+        const toolbar=box('raceButtons')
+        if(!fixedTool)toolbar.append(buttons('Playoff tools',[['odds','Playoff odds'],['swap','Schedule swap']],pref.mode,k=>{pref.mode=k;draw()}))
+        const mode=fixedTool||pref.mode
+        if(r.pro&&!(mode==='swap'&&(standingsOnly(r)||r.scheduleIssue)))toolbar.append(buttons('View',[[false,'My team'],[true,'League']],pref.league,k=>{pref.league=k;draw()}))
+        panel.replaceChildren(...(toolbar.childElementCount?[toolbar]:[]),mode==='swap'?swaps(r,owner,pref.league):odds(r,owner,pref.league))
+        if(!fixedTool&&cup&&mode==='odds')panel.append(cupPanel(r,cup))
+        if(!r.pro&&!standingsOnly(r))panel.append(sub(r.membershipUnavailable?'Membership could not be checked. Your personal view is available. Refresh to retry.':
+          'Pro and Founding Members can compare the entire league. Your own odds, playoff replay and schedule swaps are free.'))
         const checked=new Date(r.checkedAt)
         if(Number.isFinite(checked.valueOf()))panel.append(sub('Race checked '+checked.toLocaleString()))
       }
       draw()
     }catch(error){
       if(seq!==revision||!host.isConnected)return
+      if(fixedTool==='cup'){onCupUnavailable?.();return}
       const retry=node('button','jump','Try again')
       retry.onclick=update
       const msg=error.display?error.message:'This season’s race couldn’t load. Try again.'
